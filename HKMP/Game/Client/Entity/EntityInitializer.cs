@@ -128,7 +128,7 @@ internal static class EntityInitializer {
         foreach (var state in fsm.FsmStates) {
             if (state.Fsm == null) {
                 Logger.Debug($"Reference to FSM in state '{state.Name}' was null, pre-processing FSM...");
-                fsm.Preprocess();
+                Preprocess(fsm);
                 break;
             }
 
@@ -136,7 +136,7 @@ internal static class EntityInitializer {
             foreach (var action in state.Actions) {
                 if (action.Fsm == null) {
                     Logger.Debug($"Reference to FSM in action '{action.GetType()}' in state '{state.Name}' was null, pre-processing FSM...");
-                    fsm.Preprocess();
+                    Preprocess(fsm);
                     wasPreProcessed = true;
                     break;
                 }
@@ -145,6 +145,19 @@ internal static class EntityInitializer {
             if (wasPreProcessed) {
                 break;
             }
+        }
+    }
+
+    /// <summary>
+    /// Sets the missing references of the machine's states and actions. A machine made from a template is replaced by
+    /// a fresh copy of it when the component preprocesses itself, and that copy never starts: the game already started
+    /// the component, so the copy stays without a state and fails every frame. Such a machine is preprocessed in place.
+    /// </summary>
+    private static void Preprocess(PlayMakerFSM fsm) {
+        if (fsm.FsmTemplate != null) {
+            fsm.Fsm.Preprocess(fsm);
+        } else {
+            fsm.Preprocess();
         }
     }
 }

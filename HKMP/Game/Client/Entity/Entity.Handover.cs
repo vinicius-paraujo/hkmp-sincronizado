@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
@@ -28,8 +28,11 @@ internal partial class Entity {
     public void MakeClient() {
         Logger.Info($"Making entity ({Id}, {Type}) a client entity");
 
-        // A later handover must use what the next host shows, not what this client showed.
-        _bodyState = null;
+        // A later handover uses what the next host shows, which replaces this as soon as it arrives. Until then the
+        // body this client last showed is the latest real one: the role can return before the next host reports, and
+        // the replica's body, without its collider or physics, would then stand in for the entity.
+        _bodyState = Object.Host != null ? BodyState.Of(Object.Host, IsCarried(Object.Host), OriginalIsDetached()) : null;
+        _keptEvents.Clear();
 
         ActivateGameObject.DoActivateGameObject -= OnDoActivateGameObject;
 
@@ -47,12 +50,21 @@ internal partial class Entity {
             _detached = OriginalIsDetached();
             _receivedPosition = UsesParentSpace ? Object.Host.transform.localPosition : Object.Host.transform.position;
             _hasReceivedPosition = true;
+            // That position is inside the carrier while the body is carried, which a later handover must know.
+            _carriedWhenHandedOver = IsCarried(Object.Host);
             MatchHierarchy(Object.Client, _declaredReplicaParent, _detached);
             Object.Client.transform.position = Object.Host.transform.position;
-            Object.Client.transform.localScale = Object.Host.transform.lossyScale;
-            if (!KeepsOriginalRunning) Object.Host.SetActive(false);
+            // Inside its parent the replica takes the original's own scale; the world scale would add the parent's
+            // scale once more at every change of host.
+            Object.Client.transform.localScale = UsesParentSpace ? Object.Host.transform.localScale : Object.Host.transform.lossyScale;
+            // A state only this client ran can have switched the drawing on, as False Knight's fall does; a replica
+            // left undrawn would hide the body when it stands in for a body state that has not arrived.
+            var hostRenderer = Object.Host.GetComponent<MeshRenderer>();
+            var clientRenderer = Object.Client.GetComponent<MeshRenderer>();
+            if (hostRenderer != null && clientRenderer != null) clientRenderer.enabled = hostRenderer.enabled;
+            if (!_model.KeepsOriginalOn) Object.Host.SetActive(false);
             Object.Client.SetActive(hostActive);
-        } else if (Object.Host != null && !KeepsOriginalRunning) {
+        } else if (Object.Host != null && !_model.KeepsOriginalOn) {
             Object.Host.SetActive(false);
         }
     }
@@ -80,10 +92,21 @@ internal partial class Entity {
     public void MakeHost(KnownDeaths deaths) {
         Logger.Info($"Making entity ({Id}, {Type}) a host entity");
 
+        // What this client published the last time it hosted says nothing to the players now following it: the body
+        // is sent again on the first update, even if it looks the same, so the next host never takes over without it.
+        _publishedBodyState = null;
+        _publishedBodyStateAt = 0f;
+
         _awaitsReentry = false;
+        if (!_model.ResumesAtHandover) {
+            PrepareCatchUp();
+            return;
+        }
+
         // A dead entity comes first: its replica can already be gone, and the paths below for a missing object only
         // switch the original off, which left it alive for the game.
         if (TakesOverDead(deaths) || EndsWithoutTakingOver()) {
+            _keptEvents.Clear();
             return;
         }
 
@@ -106,12 +129,30 @@ internal partial class Entity {
         }
 
         _awaitsReentry = false;
+        if (!_model.ResumesAtHandover) {
+            CatchUp();
+            return;
+        }
+
         ReenterMachines();
         SettleBody();
+        DeliverKeptEvents();
     }
 
     /// <summary>Whether <see cref="MakeHost"/> prepared this entity and its machines still have to enter again.</summary>
     private bool _awaitsReentry;
+
+    /// <summary>
+    /// Whether this client's carrier released the body before the handover in progress, while the previous host still
+    /// carried it.
+    /// </summary>
+    private bool _releasedHere;
+
+    /// <summary>
+    /// Whether the original was inside its carrier when this client last handed the body to the replica, which is
+    /// where the position kept then was taken.
+    /// </summary>
+    private bool _carriedWhenHandedOver;
 
     /// <summary>
     /// The body state a handover in progress applies: the previous host's, or the replica's when none arrived.
@@ -210,21 +251,31 @@ internal partial class Entity {
     /// Places the original where the previous scene host last showed the entity, at the same scale.
     /// </summary>
     private void PlaceBody() {
+        var releasedHere = _releasedHere = Object.Host != null && HandoverActivity.ReleasedHere(
+            HandoverActivity.LastKnownCarried(_bodyState?.Carried, _carriedWhenHandedOver), IsCarried(Object.Host));
+        if (releasedHere) {
+            Logger.Info($"  Entity ({Id}, {Type}) was released here by its carrier, which the previous host had not " +
+                        "done yet; it stays where it was released");
+        }
+
         // A child the game took out of its parent on the previous host is taken out here too, before it is placed,
         // or it would be placed relative to the parent and follow it.
-        _detached = _bodyState != null && _bodyState.Detached;
+        // Without a body state from the previous host, what this client last knew holds: a summoned enemy the game
+        // took out of its summoner stays out of it, or its room position would be placed relative to the summoner.
+        _detached = _bodyState?.Detached ?? _detached;
         MatchHierarchy(Object.Host, _declaredParent, _detached);
 
         if (UsesParentSpace) {
             Logger.Debug("  Entity has parent, only setting local transform");
 
-            Object.Host.transform.localPosition = _lastPosition =
-                HandoverPosition.Choose(_hasReceivedPosition, _receivedPosition, _initialPosition);
+            Object.Host.transform.localPosition = _lastPosition = HandoverPosition.Choose(_hasReceivedPosition,
+                _receivedPosition, _initialPosition, releasedHere, Object.Host.transform.localPosition);
             Object.Host.transform.localScale = _lastScale = Object.Client.transform.localScale;
         } else {
             Logger.Debug("  Entity has no parent, calculating transform");
 
-            var clientPos = HandoverPosition.Choose(_hasReceivedPosition, _receivedPosition, _initialPosition);
+            var clientPos = HandoverPosition.Choose(_hasReceivedPosition, _receivedPosition, _initialPosition,
+                releasedHere, Object.Host.transform.position);
 
             // Subtracting the parent's position ignores a scaled or rotated parent and moved such enemies far from
             // where they were, sometimes under the floor; the world position is placed directly instead.
@@ -266,8 +317,7 @@ internal partial class Entity {
         }
 
         var clientHealth = Object.Client.GetComponent<HealthManager>();
-        var clientActive = HandoverActivity.OriginalActive(KeepsOriginalRunning, Object.Host.activeSelf,
-            _bodyState?.Shown, _bodyState?.Alive, Object.Client.activeSelf,
+        var clientActive = HandoverActivity.OriginalActive(_bodyState?.Shown, _bodyState?.Alive, Object.Client.activeSelf,
             clientHealth != null && clientHealth.GetIsDead());
         Object.Client.SetActive(false);
         Object.Host.SetActive(clientActive);
@@ -281,6 +331,21 @@ internal partial class Entity {
     /// </summary>
     private void RestorePhysicsBody() {
         _handoverBodyState.ApplyTo(Object.Host, $"({Id}, {Type})");
+
+        // The original still moves as it did when this client last ran it, which can be long gone; it goes on moving
+        // as the entity did on the previous host instead. Positions relative to a parent tell nothing of the body's
+        // own motion in the room, so such a body starts still.
+        // Only a dynamic body moves by its velocity alone; a kinematic one, moved by its machine or a tween, would
+        // also drift by it every frame, so it starts still.
+        var rigidbody = Object.Host.GetComponent<Rigidbody2D>();
+        if (rigidbody != null) {
+            // A body released here moved with its carrier on the previous host, not by its own motion.
+            var (x, y) = UsesParentSpace || rigidbody.bodyType != RigidbodyType2D.Dynamic || _releasedHere
+                ? (0f, 0f)
+                : _receivedVelocity.At(UnityEngine.Time.time);
+            rigidbody.velocity = new UnityEngine.Vector2(x, y);
+        }
+        _receivedVelocity.Clear();
 
         // The kinematic component's own report is now part of the body state.
         if (_components.TryGetValue(EntityComponentType.Kinematic, out var component)) {
@@ -419,6 +484,18 @@ internal partial class Entity {
     }
 
     /// <summary>
+    /// The clips the given actions of a state play.
+    /// </summary>
+    private static string[] ClipsOf(IEnumerable<FsmStateAction> actions) => actions
+        .Select(action => action switch {
+            HutongGames.PlayMaker.Actions.Tk2dPlayAnimationWithEvents withEvents => withEvents.clipName?.Value,
+            HutongGames.PlayMaker.Actions.Tk2dPlayAnimation plain => plain.clipName?.Value,
+            _ => null
+        })
+        .Where(name => !string.IsNullOrEmpty(name))
+        .ToArray();
+
+    /// <summary>
     /// Enters the snapshot state again, or its anchor, running the actions the re-entry table allows.
     /// </summary>
     private void Reenter(PlayMakerFSM fsm, int fsmIndex) {
@@ -441,14 +518,53 @@ internal partial class Entity {
                     $", running {runActions.Length} of {allActions.Length} actions; left out: " +
                     string.Join(", ", allActions.Except(runActions).Select(a => a.GetType().Name)));
 
+        var stranded = HandoverExits.Stranded(state, runActions, allActions.Except(runActions));
+
+        // A state that cannot end by its own actions, as a gate that closed, waits as the previous host has it. What
+        // its actions did once on entering is not repeated; only those that keep working while it lasts, as a chase
+        // that drives the body, run again.
+        if (HandoverExits.Settled(state)) {
+            var once = runActions.Where(action => !ReentryRegistry.KeepsWorking(action)).ToArray();
+            if (once.Length > 0) {
+                Logger.Info($"  Entity ({Id}, {Type}) '{fsm.Fsm.Name}' state '{stateName}' only waits; not repeated: " +
+                            string.Join(", ", once.Select(action => action.GetType().Name)));
+                runActions = runActions.Except(once).ToArray();
+            }
+        }
+
         state.Actions = runActions;
         fsm.SetState(stateName);
         state.Actions = allActions;
 
-        // The clip the previous host last showed outranks the resumed state's own.
-        if (fsmIndex == 0 && _bodyState != null && _bodyState.Clip.Length > 0 && _animator.Host != null) {
+        // The state goes on where the previous host left it, so its waits keep the time they already counted.
+        var elapsed = stateName == snapshot.CurrentState && snapshot.EnteredAt >= 0f
+            ? HandoverTimers.Now - snapshot.EnteredAt
+            : 0f;
+        if (elapsed > 0f) {
+            var moved = HandoverTimers.Advance(state, elapsed, ReentryRegistry.CountsTime);
+            if (moved > 0) Logger.Info($"  Entity ({Id}, {Type}) '{stateName}' had run {elapsed:0.00} s; {moved} wait(s) moved on by it");
+        }
+
+        // The clip the previous host last showed goes on at the frame the time in the state reached, so an attack goes
+        // on instead of starting over; only when the state plays that clip or none, since a state that waits for its
+        // own clip to end would never end under another. A local entity's body is its own, so a machine that catches
+        // up plays what its state plays.
+        if (_model.ResumesAtHandover && fsmIndex == 0 && _bodyState != null && _animator.Host != null
+            && fsm.ActiveStateName == stateName && HandoverClip.Resumes(_bodyState.Clip, ClipsOf(allActions))) {
             var clip = _animator.Host.GetClipByName(_bodyState.Clip);
-            if (clip != null) _animator.Host.Play(clip);
+            if (clip != null) {
+                var frame = HandoverFrame.Reached(elapsed, clip.fps, clip.frames.Length,
+                    clip.wrapMode == tk2dSpriteAnimationClip.WrapMode.Loop);
+                _animator.Host.PlayFromFrame(clip.name, frame);
+            }
+        }
+
+        // A state whose only way out comes from an action that does not run again, such as a summoner's glide in,
+        // would never end; the previous host already did that action, so the state ends at once by its event. It
+        // ends last, once the state's time and clip are set, so nothing above acts on the next state.
+        if (stranded != null && fsm.ActiveStateName == stateName) {
+            Logger.Info($"  Entity ({Id}, {Type}) '{stateName}' can only end through actions left out; it ends now by '{stranded.Name}'");
+            fsm.Fsm.Event(stranded);
         }
     }
 
@@ -478,8 +594,15 @@ internal partial class Entity {
     /// Switches on the parents that keep this entity's original hidden after it was taken over.
     /// </summary>
     public void ShowParents() {
+        // What hides a local entity is its own room on this client, which the handover does not touch.
+        if (!_model.ResumesAtHandover) {
+            _shownAtHandover = false;
+            return;
+        }
+
         // An enemy the previous host still had inside its carrier stays there, to be released as in normal play.
-        if (_bodyState != null && _bodyState.Carried) {
+        // A carrier runs on every player, so this client's may have released it already; it is not caught again.
+        if (_bodyState != null && HandoverActivity.StaysCarried(_bodyState.Carried, Object.Host != null && IsCarried(Object.Host))) {
             _shownAtHandover = false;
             return;
         }

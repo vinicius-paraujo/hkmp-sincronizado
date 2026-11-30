@@ -10,5 +10,15 @@ namespace Sincroniza.Barrier.Tests {
         [Fact]
         public void A_moving_boss_continues_from_the_last_position_the_previous_host_sent() =>
             Assert.Equal(19.7f, HandoverPosition.Choose(true, 19.7f, -12f));
+
+        [Fact]
+        public void A_summoned_enemy_released_here_stays_where_its_carrier_released_it() =>
+            Assert.Equal(72.3f, HandoverPosition.Choose(true, 10.1f, 134.5f,
+                releasedHere: true, current: 72.3f));
+
+        [Fact]
+        public void An_enemy_not_released_here_takes_the_position_the_previous_host_sent() =>
+            Assert.Equal(69.6f, HandoverPosition.Choose(true, 69.6f, 134.5f,
+                releasedHere: false, current: 10.1f));
     }
 }

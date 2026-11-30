@@ -123,6 +123,9 @@ internal partial class Entity {
     /// The last scale of the entity.
     /// </summary>
     private Vector3 _lastScale;
+
+    /// <summary>The entity's motion on the scene host, from the positions this client received.</summary>
+    private readonly HandoverVelocity _receivedVelocity = new HandoverVelocity();
     /// <summary>
     /// Whether the game object for the entity was last active.
     /// </summary>
@@ -145,11 +148,10 @@ internal partial class Entity {
     public bool SpawnedDuringPlay { get; set; }
 
     /// <summary>
-    /// Whether the original keeps running on players that are not the scene host. An arena controller counts
-    /// each player's own arrival there, so switching it off would keep a fight from ever starting; it is only kept
-    /// in step through the snapshot, which a handover restores.
+    /// What being the scene host means for this entity: whether only the host runs it, or every player runs its own
+    /// copy. Roles and handover steps ask the model, never the type.
     /// </summary>
-    private bool KeepsOriginalRunning => Type == EntityType.BattleScene;
+    private readonly EntityModel _model;
 
     /// <summary>
     /// Whether the original object's machines have been initialized, by the game on the first scene host or by an
@@ -180,6 +182,7 @@ internal partial class Entity {
         Id = id;
 
         Type = type;
+        _model = EntityModel.Of(type);
 
         _undetermined = new UndeterminedRole(this);
         _host = new HostRole(this);
@@ -294,7 +297,7 @@ internal partial class Entity {
         
         EntityDeathEffects.RemoveFromReplica(Type, Object.Client, $"({Id}, {Type})");
 
-        if (!KeepsOriginalRunning) Object.Host.SetActive(false);
+        if (!_model.KeepsOriginalOn) Object.Host.SetActive(false);
         Object.Client.SetActive(false);
         
         GodhomeBossDeath.Register(Object.Host, Object.Client, $"({Id}, {Type})");
@@ -553,6 +556,8 @@ internal partial class Entity {
     /// </summary>
     [SuppressMessage("ReSharper", "CompareOfFloatsByEqualityOperator")]
     private void OnUpdate() {
+        TrackLeftStart();
+        WatchLocalDivergence();
         if (Object.Host == null) {
             if (_lastIsActive) {
                 // If the host object was active, but now it null (or destroyed in Unity), we can send
@@ -589,7 +594,7 @@ internal partial class Entity {
     /// it active, so the scene host can switch it on once known.
     /// </summary>
     private void KeepOriginalOffUntilSceneHostKnown(bool hostObjectActive) {
-        if (hostObjectActive && !KeepsOriginalRunning) {
+        if (hostObjectActive && !_model.KeepsOriginalOn) {
             Logger.Info($"Entity '{Object.Host.name}' host object became active, but scene host is not determined yet, re-disabling for now");
             _originalIsActive = true;
             Object.Host.SetActive(false);
@@ -600,7 +605,7 @@ internal partial class Entity {
     /// Keeps the original switched off while the replica follows the scene host.
     /// </summary>
     private void KeepOriginalOff(bool hostObjectActive) {
-        if (hostObjectActive && !KeepsOriginalRunning) {
+        if (hostObjectActive && !_model.KeepsOriginalOn) {
             Logger.Info($"Entity '{Object.Host.name}' host object became active, re-disabling");
             Object.Host.SetActive(false);
         }
@@ -707,10 +712,12 @@ internal partial class Entity {
             return;
         }
 
-        if (_role == _replica && !KeepsOriginalRunning) {
+        if (_role == _replica && !_model.KeepsOriginalOn) {
             ReplicaOriginals.Add(Object.Host);
+            KeptOffEvents.Add(Object.Host, KeepEvent);
         } else {
             ReplicaOriginals.Remove(Object.Host);
+            KeptOffEvents.Remove(Object.Host);
         }
     }
     /// <summary>
@@ -719,6 +726,7 @@ internal partial class Entity {
     public void Destroy() {
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
         ReplicaOriginals.Remove(Object.Host);
+        KeptOffEvents.Remove(Object.Host);
         RegisteredEntities.Remove(Object.Host);
         RegisteredEntities.Remove(Object.Client);
         On.tk2dSpriteAnimator.Play_tk2dSpriteAnimationClip_float_float -= OnAnimationPlayed;

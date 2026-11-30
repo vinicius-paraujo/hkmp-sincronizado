@@ -10,7 +10,11 @@ internal class HostTransfer : IPacketData {
     public bool IsReliable => true;
 
     /// <inheritdoc />
-    public bool DropReliableDataIfNewerExists => true;
+    /// <remarks>
+    /// Each transfer belongs to its own epoch, so a newer one does not replace a lost one: the client orders them by
+    /// epoch and ignores the older when it arrives late.
+    /// </remarks>
+    public bool DropReliableDataIfNewerExists => false;
     
     /// <summary>
     /// The name of the scene in which the player becomes the scene host.

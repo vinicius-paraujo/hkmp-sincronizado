@@ -39,6 +39,7 @@ internal partial class Entity {
 
         _receivedPosition = unityPos;
         _hasReceivedPosition = true;
+        _receivedVelocity.Received(position.X, position.Y, UnityEngine.Time.time);
 
         var positionInterpolation = Object.Client.GetComponent<PositionInterpolation>();
         if (positionInterpolation == null) {
@@ -307,16 +308,25 @@ internal partial class Entity {
 
             if (data.Types.Contains(EntityHostFsmData.Type.State)) {
                 var states = hostFsm.FsmStates;
-                if (states.Length <= data.CurrentState) {
+                if (data.CurrentState != FsmStateIndex.NoState && !FsmStateIndex.Names(data.CurrentState, states.Length)) {
                     Logger.Warn($"Tried to update host FSM state for unknown state index: {data.CurrentState}");
                 } else {
-                    var stateName = states[data.CurrentState].Name;
-                    
+                    // A machine with no active state, as one whose object switched itself off, is no longer in the
+                    // last state it reported; the empty name is what the machine itself reports then.
+                    var stateName = FsmStateIndex.Names(data.CurrentState, states.Length)
+                        ? states[data.CurrentState].Name
+                        : string.Empty;
+
+                    if (snapshot.CurrentState != stateName) {
+                        snapshot.EnteredAt = HandoverTimers.Now;
+                        // The host went on without the events this client kept for that machine.
+                        _keptEvents.Forget(fsmIndex);
+                    }
                     snapshot.CurrentState = stateName;
                     
                     // Also propagate this state change to the EntityFsmActions class with the client FSM for the
                     // same index
-                    if (_fsms.Client.Count > fsmIndex) {
+                    if (stateName.Length > 0 && _fsms.Client.Count > fsmIndex) {
                         EntityFsmActions.RegisterStateChange(_fsms.Client[fsmIndex].Fsm, stateName);
                     }
                 }
@@ -343,9 +353,9 @@ internal partial class Entity {
                 }
             }
 
-            // A controller that keeps running on every player must not have its own values overwritten; the host's
-            // values are only kept in the snapshot for a handover, through a scratch copy of its variables.
-            var variableSets = fsms.Select(machine => KeepsOriginalRunning && machine == hostFsm
+            // A machine that runs on every player must not have its own values overwritten; the host's values are
+            // only kept in the snapshot for a handover, through a scratch copy of its variables.
+            var variableSets = fsms.Select(machine => !_model.AppliesReceivedMachineValues && machine == hostFsm
                 ? new FsmVariables(machine.FsmVariables)
                 : machine.FsmVariables);
             foreach (var variables in variableSets) {

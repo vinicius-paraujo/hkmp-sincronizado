@@ -190,6 +190,12 @@ internal class ClientManager : IClientManager {
     private readonly RoleOrder _roleOrder = new();
 
     /// <summary>
+    /// A change of scene host that arrived before the description of the room, applied right after it. Applied first,
+    /// it would act on entities that do not know their room yet, and the older description would then undo its epoch.
+    /// </summary>
+    private HostTransfer _pendingTransfer;
+
+    /// <summary>
     /// Event for when the server settings change after being received from the server.
     /// The parameter for the action is a copy of the last received server settings.
     /// </summary>
@@ -730,6 +736,7 @@ internal class ClientManager : IClientManager {
     private void OnClientConnect(ServerInfo serverInfo) {
         Logger.Info("Received server info from server");
         _roleOrder.Reset();
+        _pendingTransfer = null;
         // A reconnect stays in its room, which the server describes again for the new connection.
         _roleOrder.EnterRoom(UnityEngine.SceneManagement.SceneManager.GetActiveScene().name);
 
@@ -911,15 +918,18 @@ internal class ClientManager : IClientManager {
         }
 
         if (_fullSynchronisation) {
-            _entityManager.ApplyRoomAuthority(alreadyInScene.Epoch, alreadyInScene.DeadEntities);
-
             // The rest of this packet describes the room and still applies when a newer decision got here first
             if (!_roleOrder.AcceptRole(alreadyInScene.SceneName, alreadyInScene.Epoch, alreadyInScene.SceneHost)) {
                 Logger.Info("  Keeping the scene host role, a newer decision was already applied");
+                // The entities still learn that the scene host is known; a newer decision that made this client host
+                // already did that.
+                if (!_entityManager.IsSceneHost) _entityManager.InitializeSceneClient();
             } else if (alreadyInScene.SceneHost) {
+                _entityManager.ApplyRoomAuthority(alreadyInScene.Epoch, alreadyInScene.DeadEntities);
                 // Notify the entity manager that we are scene host
                 _entityManager.InitializeSceneHost();
             } else {
+                _entityManager.ApplyRoomAuthority(alreadyInScene.Epoch, alreadyInScene.DeadEntities);
                 // Notify the entity manager that we are scene client (non-host)
                 _entityManager.InitializeSceneClient();
             }
@@ -943,6 +953,13 @@ internal class ClientManager : IClientManager {
             // Whether there were players in the scene or not, we have now determined whether
             // we are the scene host
             _sceneHostDetermined = true;
+
+            var pending = _pendingTransfer;
+            _pendingTransfer = null;
+            if (pending != null) {
+                Logger.Info("  Applying the scene host transfer that arrived before this description");
+                OnSceneHostTransfer(pending);
+            }
         }
     }
 
@@ -1113,6 +1130,14 @@ internal class ClientManager : IClientManager {
 
         Logger.Info($"Received scene host transfer for scene: {hostTransfer.SceneName}");
 
+        // Before the description of the room nothing is known to take over; the transfer waits for it.
+        if (!_sceneHostDetermined
+            && hostTransfer.SceneName == UnityEngine.SceneManagement.SceneManager.GetActiveScene().name) {
+            Logger.Info("  The room is not described yet; applying this transfer after its description");
+            if (_pendingTransfer == null || hostTransfer.Epoch > _pendingTransfer.Epoch) _pendingTransfer = hostTransfer;
+            return;
+        }
+
         if (!_roleOrder.AcceptRole(hostTransfer.SceneName, hostTransfer.Epoch, true)) {
             Logger.Info("  Ignoring it, a newer scene host decision was already applied");
             return;
@@ -1130,6 +1155,14 @@ internal class ClientManager : IClientManager {
         if (!hostTransfer.IsHost) {
             if (_entityManager.IsSceneHost) _entityManager.LoseSceneHost();
             return;
+        }
+
+        // The server never hands a room to the player that hosts it, so being made host while hosting means the
+        // notice that another player hosted it in between was lost. This copy ran on alone meanwhile; it hands its
+        // bodies over first, so the takeover starts from where they are and not from the room's start.
+        if (_entityManager.IsSceneHost) {
+            Logger.Info("  Made scene host while already hosting; an epoch under another host was missed");
+            _entityManager.LoseSceneHost();
         }
         
         _entityManager.BecomeSceneHost();
@@ -1286,6 +1319,7 @@ internal class ClientManager : IClientManager {
 
         // Reset the status of whether we determined the scene host or not
         _sceneHostDetermined = false;
+        _pendingTransfer = null;
 
         // If the old scene is a gameplay scene, we need to notify the server that we left
         if (!SceneUtil.IsNonGameplayScene(oldScene.name) && oldScene.name == _lastScene) {

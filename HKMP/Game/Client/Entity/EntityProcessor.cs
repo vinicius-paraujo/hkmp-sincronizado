@@ -57,6 +57,11 @@ internal class EntityProcessor {
     public ushort? SpawnedId { get; init; }
 
     /// <summary>
+    /// When set, the game object becomes this controller entry instead of one looked up in the registry.
+    /// </summary>
+    public EntityRegistryEntry Controller { get; init; }
+
+    /// <summary>
     /// The list of entities that were created during the processing.
     /// </summary>
     public List<Entity> Entities { get; } = new();
@@ -106,7 +111,9 @@ internal class EntityProcessor {
 
         // If the given entries are null, query the entity registry for all top-level entries
         // Otherwise only use the given entries (used for child entities)
-        if (entries == null) {
+        if (Controller != null) {
+            foundEntry = Controller;
+        } else if (entries == null) {
             if (!EntityRegistry.TryGetEntry(gameObject, out foundEntry)) {
                 return;
             }
@@ -120,7 +127,8 @@ internal class EntityProcessor {
         
         // If a spawned ID is defined we check whether an entity with the given ID already exists
         // Otherwise we find a new ID that isn't used yet
-        if (SpawnedId.HasValue) {
+        // Only the spawned object itself has the designated ID; its child entities are numbered as before.
+        if (SpawnedId.HasValue && parentClientObject == null) {
             id = SpawnedId.Value;
             
             if (_entities.ContainsKey(id)) {
@@ -150,11 +158,11 @@ internal class EntityProcessor {
         if (parentClientObject == null) {
             Logger.Info($"Registering entity ({foundEntry.Type}) '{gameObject.name}' with ID '{id}'");
 
-            // An arena controller holds the whole arena, enemies included, so a copy of it would duplicate them.
-            // It only needs its machine kept in step for a handover, so it gets an empty stand-in as replica.
-            var replica = foundEntry.Type == EntityType.BattleScene
-                ? new GameObject(gameObject.name + " (no replica)")
-                : null;
+            // An entity that runs on every player, such as an arena controller, holds the enemies it starts, so a copy
+            // of it would duplicate them. It gets an empty stand-in in place of a replica.
+            var replica = EntityModel.Of(foundEntry.Type).HasReplica
+                ? null
+                : new GameObject(gameObject.name + " (no replica)");
 
             entity = new Entity(
                 _netClient,

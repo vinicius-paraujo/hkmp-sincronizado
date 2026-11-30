@@ -12,6 +12,12 @@ internal class FsmSnapshot {
     /// The name of the current (or last) state of the FSM.
     /// </summary>
     public string CurrentState { get; set; }
+
+    /// <summary>
+    /// When the current state began on this client: when the original entered it on the scene host, or when the
+    /// state arrived on a replica. A change of host carries the time the state already ran from it.
+    /// </summary>
+    public float EnteredAt { get; set; } = -1f;
     
     /// <summary>
     /// Dictionary of names of float variables and corresponding (current/last) value.

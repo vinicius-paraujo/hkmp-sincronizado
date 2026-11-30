@@ -1,7 +1,7 @@
 {
     "actions": {
         "AccelerateVelocity": "Move",
-        "ActivateAllChildren": "Set",
+        "ActivateAllChildren": "Structure",
         "ActivateGameObject": "Set",
         "AddComponent": "Structure",
         "AddForce2d": "Accumulate",

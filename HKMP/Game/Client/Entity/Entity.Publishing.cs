@@ -106,9 +106,10 @@ internal partial class Entity {
             var lastStateName = snapshot.CurrentState;
             if (fsm.ActiveStateName != lastStateName) {
                 snapshot.CurrentState = fsm.ActiveStateName;
+                snapshot.EnteredAt = HandoverTimers.Now;
 
                 data.Types.Add(EntityHostFsmData.Type.State);
-                data.CurrentState = (byte) Array.IndexOf(fsm.FsmStates, fsm.Fsm.ActiveState);
+                data.CurrentState = FsmStateIndex.Encode(Array.IndexOf(fsm.FsmStates, fsm.Fsm.ActiveState));
                 
                 Logger.Debug($"Entity ({Id}, {Type}) host changed states: {lastStateName}, {fsm.ActiveStateName}");
             }

@@ -79,6 +79,7 @@ internal class EntityManager {
         FsmActionHooks.RegisterHooks();
         MusicComponent.RegisterHooks();
         ReplicaOriginals.RegisterHooks();
+        KeptOffEvents.RegisterHooks();
 
         EntityFsmActions.EntitySpawnEvent += OnGameObjectSpawned;
         UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
@@ -94,6 +95,7 @@ internal class EntityManager {
         FsmActionHooks.DeregisterHooks();
         MusicComponent.DeregisterHooks();
         ReplicaOriginals.DeregisterHooks();
+        KeptOffEvents.DeregisterHooks();
 
         EntityFsmActions.EntitySpawnEvent -= OnGameObjectSpawned;
         UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
@@ -111,6 +113,12 @@ internal class EntityManager {
     /// <param name="epoch">The room's current epoch.</param>
     /// <param name="deadEntities">The entities of the room the server recorded as dead, with their lives.</param>
     public void ApplyRoomAuthority(uint epoch, IEnumerable<EntityLife> deadEntities) {
+        // An epoch never goes back: what the server said in an older one no longer describes the room.
+        if (epoch < RoomEpoch) {
+            Logger.Info($"Ignoring the room authority of epoch {epoch}, older than the known {RoomEpoch}");
+            return;
+        }
+
         RoomEpoch = epoch;
         _netClient.UpdateManager.RoomEpoch = epoch;
         _knownDeaths.Replace(deadEntities);
@@ -265,8 +273,13 @@ internal class EntityManager {
         Logger.Info($"Trying to spawn entity with ID {id} with types: {spawningType}, {spawnedType}");
 
         // If an entity with the new ID already exists, we return
-        if (_entities.ContainsKey(id)) {
-            Logger.Info($"  Entity with ID {id} already exists, assuming it has been spawned by action");
+        if (_entities.TryGetValue(id, out var existing)) {
+            if (existing.Type != spawnedType) {
+                Logger.Warn($"  Entity with ID {id} already exists as {existing.Type}, not {spawnedType}; ignoring the spawn");
+            } else {
+                Logger.Info($"  Entity with ID {id} already exists, assuming it has been spawned by action");
+            }
+
             return;
         }
 
@@ -306,7 +319,10 @@ internal class EntityManager {
     /// </summary>
     /// <param name="entityUpdate">The entity update to handle.</param>
     /// <param name="alreadyInSceneUpdate">Whether this is the update from the already in scene packet.</param>
-    public bool HandleEntityUpdate(EntityUpdate entityUpdate, bool alreadyInSceneUpdate = false) {
+    /// <param name="queueIfMissing">Whether to keep the update for later when its entity or the scene host is not
+    /// known yet; false when the queue itself retries it.</param>
+    public bool HandleEntityUpdate(EntityUpdate entityUpdate, bool alreadyInSceneUpdate = false,
+        bool queueIfMissing = true) {
         if (IsSceneHost) {
             return true;
         }
@@ -318,8 +334,8 @@ internal class EntityManager {
                 Logger.Debug("Scene host is not determined yet to apply update; storing update for now");
             }
 
-            _receivedUpdates.Enqueue(entityUpdate);
-            
+            if (queueIfMissing) _receivedUpdates.Enqueue(entityUpdate);
+
             return false;
         }
 
@@ -347,7 +363,10 @@ internal class EntityManager {
     /// </summary>
     /// <param name="entityUpdate">The reliable entity update to handle.</param>
     /// <param name="alreadyInSceneUpdate">Whether this is the update from the already in scene packet.</param>
-    public bool HandleReliableEntityUpdate(ReliableEntityUpdate entityUpdate, bool alreadyInSceneUpdate = false) {
+    /// <param name="queueIfMissing">Whether to keep the update for later when its entity or the scene host is not
+    /// known yet; false when the queue itself retries it.</param>
+    public bool HandleReliableEntityUpdate(ReliableEntityUpdate entityUpdate, bool alreadyInSceneUpdate = false,
+        bool queueIfMissing = true) {
         // A death is known as soon as it arrives, even before its entity exists here, so a change of host that comes
         // first takes the entity over dead.
         if (entityUpdate.UpdateTypes.Contains(EntityUpdateType.Data)
@@ -370,8 +389,8 @@ internal class EntityManager {
             } else {
                 Logger.Debug("Scene host is not determined yet to apply update; storing update for now");
             }
-            
-            _receivedUpdates.Enqueue(entityUpdate);
+
+            if (queueIfMissing) _receivedUpdates.Enqueue(entityUpdate);
 
             return false;
         }
@@ -406,19 +425,29 @@ internal class EntityManager {
             return true;
         }
 
+        // Only the scene host numbers what it spawns. A copy that is not the host, such as one running an arena
+        // controller locally, would otherwise register the object under an ID of its own, which can be the ID the
+        // host gives to another spawn.
+        if (!IsSceneHost) {
+            Logger.Warn("Game object was spawned while not scene host, not registering it");
+            return false;
+        }
+
+        var spawnedId = SpawnIds.Next(RoomEpoch, _entities.ContainsKey);
+        if (!spawnedId.HasValue) {
+            Logger.Error($"No ID left for spawned entities in epoch {RoomEpoch}");
+            return false;
+        }
+
         var processor = new EntityProcessor {
             GameObject = details.GameObject,
             IsSceneHost = IsSceneHost,
             IsSceneHostDetermined = IsSceneHostDetermined,
-            LateLoad = true
+            LateLoad = true,
+            SpawnedId = spawnedId
         }.Process();
 
         if (!processor.Success) {
-            return false;
-        }
-
-        if (!IsSceneHost) {
-            Logger.Warn("Game object was spawned while not scene host, this shouldn't happen");
             return false;
         }
         
@@ -460,24 +489,18 @@ internal class EntityManager {
     /// Check to see if there are received un-applied entity updates.
     /// </summary>
     private void CheckReceivedUpdates() {
-        while (_receivedUpdates.Count != 0) {
-            var update = _receivedUpdates.Peek();
-            
-            if (_entities.TryGetValue(update.Id, out _)) {
-                Logger.Debug("Found un-applied entity update, applying now");
+        // Each stored update is tried once per call, in order; one that still cannot apply goes back to the end. An
+        // update for an entity that never appears must not hold the loop, which runs on the main thread.
+        for (var pending = _receivedUpdates.Count; pending > 0; pending--) {
+            var update = _receivedUpdates.Dequeue();
+            var handled = update switch {
+                EntityUpdate entityUpdate => HandleEntityUpdate(entityUpdate, queueIfMissing: false),
+                ReliableEntityUpdate reliableUpdate => HandleReliableEntityUpdate(reliableUpdate, queueIfMissing: false),
+                _ => true
+            };
 
-                bool handled;
-                if (update is EntityUpdate entityUpdate) {
-                    handled = HandleEntityUpdate(entityUpdate);
-                } else if (update is ReliableEntityUpdate reliableEntityUpdate) {
-                    handled = HandleReliableEntityUpdate(reliableEntityUpdate);
-                } else {
-                    continue;
-                }
-
-                if (handled) {
-                    _receivedUpdates.Dequeue();
-                }
+            if (!handled) {
+                _receivedUpdates.Enqueue(update);
             }
         }
     }
@@ -518,6 +541,10 @@ internal class EntityManager {
         _entities.Clear();
         _receivedUpdates.Clear();
         _knownDeaths.Clear();
+
+        // Each room has its own epochs; the next room's may be lower than this one's.
+        RoomEpoch = 0;
+        _netClient.UpdateManager.RoomEpoch = 0;
         
         MusicComponent.ClearInstance();
     }
@@ -628,6 +655,23 @@ internal class EntityManager {
         foreach (var obj in objectsToCheck) {
             new EntityProcessor {
                 GameObject = obj,
+                IsSceneHost = IsSceneHost,
+                IsSceneHostDetermined = IsSceneHostDetermined,
+                LateLoad = lateLoad,
+                FromScene = true
+            }.Process();
+        }
+
+        // Objects whose machines act on the entities just registered, such as summoners, become entities too, so
+        // what they were doing travels with the role.
+        var machines = Object.FindObjectsOfType<PlayMakerFSM>(true).Where(machine => machine.gameObject.scene == scene);
+        foreach (var (controller, fsm) in ControllerRule.Find(machines).ToList()) {
+            Logger.Info($"Recognized '{controller.name}' as a controller of entities, through its machine '{fsm}'");
+            new EntityProcessor {
+                GameObject = controller,
+                Controller = new EntityRegistryEntry {
+                    BaseObjectName = controller.name, Type = EntityType.Controller, FsmName = fsm
+                },
                 IsSceneHost = IsSceneHost,
                 IsSceneHostDetermined = IsSceneHostDetermined,
                 LateLoad = lateLoad,

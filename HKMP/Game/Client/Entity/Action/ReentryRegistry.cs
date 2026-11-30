@@ -46,7 +46,20 @@ internal static class ReentryRegistry {
         actions.Where(action => Rules.RunsOnReentry(action.GetType().Name, RepeatsEveryFrame(action),
             SendsEventOffBody(action), IsMarkedReentrant(action))).ToArray();
 
-    /// <summary>Whether an addon marked the action's type to run again on re-entry.</summary>
+    /// <summary>
+    /// Whether the action keeps working while its state lasts, as a chase that drives the body or an action repeated
+    /// every frame, rather than doing its work once on entering.
+    /// </summary>
+    public static bool KeepsWorking(FsmStateAction action) => RepeatsEveryFrame(action) ||
+        Rules.Categorize(action.GetType().Name, false, SendsEventOffBody(action)) == ReentryCategory.Move;
+
+    /// <summary>
+    /// Whether the action is a wait in the re-entry table, whose timer counts up the time spent in its state.
+    /// </summary>
+    public static bool CountsTime(FsmStateAction action) =>
+        Rules.Categorize(action.GetType().Name, RepeatsEveryFrame(action), SendsEventOffBody(action))
+        == ReentryCategory.Wait;
+
     private static bool IsMarkedReentrant(FsmStateAction action) =>
         Attribute.IsDefined(action.GetType(), typeof(ReentrantActionAttribute), inherit: true);
 

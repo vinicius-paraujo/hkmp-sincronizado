@@ -251,5 +251,8 @@ internal enum EntityType {
     // switched on, and then follows the needle; as an entity it is resumed following instead of detaching again.
     HornetNeedleTink,
     // The Spiny Husk's corpse, which has health and bursts into spines that hurt the knight. It has no FSM.
-    SpinyHuskCorpse
+    SpinyHuskCorpse,
+    // An object that is no enemy but whose machine acts on one, such as an arena summoner that brings an enemy in.
+    // It is recognized by ControllerRule rather than by name. Like an arena controller, it has no replica.
+    Controller
 }

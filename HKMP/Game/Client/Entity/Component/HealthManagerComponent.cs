@@ -87,6 +87,7 @@ internal class HealthManagerComponent : EntityComponent {
                 Logger.Info("HealthManager Die was called on client entity, but it is allowed death");
 
                 orig(self, attackDirection, attackType, ignoreEvasion);
+                _diedHere = true;
 
                 _allowDeath = false;
             }
@@ -97,6 +98,34 @@ internal class HealthManagerComponent : EntityComponent {
         Logger.Info("HealthManager Die was called on host entity");
 
         orig(self, attackDirection, attackType, ignoreEvasion);
+        _diedHere = self.GetIsDead();
+
+        // An enemy with a special death, such as False Knight losing its armour, only takes a hit and lives on:
+        // announcing a death then would make the next scene host take it over dead and freeze its fight. If its
+        // machines kill it later, the check in OnUpdate announces that death.
+        if (!self.GetIsDead()) {
+            Logger.Info("HealthManager Die on host entity did not kill it; no death announced yet");
+            return;
+        }
+
+        AnnounceDeath(self, attackDirection, attackType, ignoreEvasion);
+    }
+
+    /// <summary>Whether this client already announced the original's death.</summary>
+    private bool _deathAnnounced;
+
+    /// <summary>
+    /// Whether one of this client's two bodies already died by the game's own death, which tells the arena. The
+    /// replica can be gone by the time a death is taken on, so its own mark cannot be read then.
+    /// </summary>
+    private bool _diedHere;
+
+    /// <summary>
+    /// Sends the death of the original, once.
+    /// </summary>
+    private void AnnounceDeath(HealthManager self, float? attackDirection, AttackTypes attackType, bool ignoreEvasion) {
+        if (_deathAnnounced) return;
+        _deathAnnounced = true;
 
         var data = new EntityNetworkData {
             Type = EntityComponentType.Death
@@ -117,6 +146,14 @@ internal class HealthManagerComponent : EntityComponent {
     /// </summary>
     private void OnUpdate() {
         if (IsControlled || _healthManager.Host == null) return;
+        // A body the game brings back, such as a pooled enemy, can die again in its next life.
+        var dead = _healthManager.Host.GetIsDead();
+        if (_deathAnnounced && !dead) _deathAnnounced = false;
+        // A death that a machine finished after Die let the enemy live on is still a death.
+        if (!_deathAnnounced && dead) {
+            Logger.Info("Host entity died outside HealthManager Die; announcing its death");
+            AnnounceDeath(_healthManager.Host, null, AttackTypes.Generic, true);
+        }
         PublishHealth();
         var data = new EntityNetworkData {
             Type = EntityComponentType.Invincibility
@@ -183,10 +220,11 @@ internal class HealthManagerComponent : EntityComponent {
     /// </summary>
     /// <remarks>
     /// Dying again would repeat what the previous host already did: the corpse, which can release enemies of its own,
-    /// the geo and the notifications. The arena's count of enemies left travels in the arena's own snapshot, so it is
-    /// only marked as told, which keeps a later death from counting this enemy twice.
+    /// the geo and the notifications. This client's own arena still counts the death, once.
     /// </remarks>
     internal void AdoptDeath() {
+        // The previous host announced this death; taking it on announces nothing.
+        _deathAnnounced = true;
         var original = _healthManager.Host;
         if (original == null || original.isDead) {
             return;
@@ -199,9 +237,31 @@ internal class HealthManagerComponent : EntityComponent {
             damage.damageDealt = 0;
         }
 
-        ReflectionHelper.SetField(original, "notifiedBattleScene", true);
+        CountInArena(original);
         original.gameObject.SetActive(false);
         Logger.Info($"  Entity {original.name} takes on the death of the previous scene host");
+    }
+
+    /// <summary>
+    /// Tells this client's arena of a death taken on, as the game's own death does: every client runs its own arena,
+    /// which no snapshot corrects, so a death left uncounted would keep it waiting for an enemy that is gone.
+    /// </summary>
+    private void CountInArena(HealthManager original) {
+        const string told = "notifiedBattleScene";
+        var arena = ReflectionHelper.GetField<HealthManager, GameObject>(original, "battleScene");
+        var replica = _healthManager.Client;
+        var bodyTold = _diedHere || replica != null && ReflectionHelper.GetField<HealthManager, bool>(replica, told);
+        var needed = ArenaDeathCount.Needed(arena != null, ReflectionHelper.GetField<HealthManager, bool>(original, told),
+            bodyTold);
+
+        ReflectionHelper.SetField(original, told, true);
+        if (replica != null) ReflectionHelper.SetField(replica, told, true);
+        if (!needed) return;
+
+        var enemies = FSMUtility.LocateFSM(arena, "Battle Control")?.FsmVariables.GetFsmInt("Battle Enemies");
+        if (enemies == null) return;
+        enemies.Value--;
+        Logger.Info($"  Entity {original.name} counted in its arena; {enemies.Value} enemies left there");
     }
 
     /// <summary>Whether the original died on this client, as it does for the scene host that killed it.</summary>
