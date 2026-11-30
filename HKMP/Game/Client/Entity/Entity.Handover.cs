@@ -52,6 +52,7 @@ internal partial class Entity {
             _hasReceivedPosition = true;
             // That position is inside the carrier while the body is carried, which a later handover must know.
             _carriedWhenHandedOver = IsCarried(Object.Host);
+            _handedOverPosition = _receivedPosition;
             MatchHierarchy(Object.Client, _declaredReplicaParent, _detached);
             Object.Client.transform.position = Object.Host.transform.position;
             // Inside its parent the replica takes the original's own scale; the world scale would add the parent's
@@ -153,6 +154,12 @@ internal partial class Entity {
     /// where the position kept then was taken.
     /// </summary>
     private bool _carriedWhenHandedOver;
+
+    /// <summary>
+    /// Where this client left the original, in the space it is placed in, when it last handed the body to the
+    /// replica; null before the first time.
+    /// </summary>
+    private Vector3? _handedOverPosition;
 
     /// <summary>
     /// The body state a handover in progress applies: the previous host's, or the replica's when none arrived.
@@ -265,6 +272,18 @@ internal partial class Entity {
         _detached = _bodyState?.Detached ?? _detached;
         MatchHierarchy(Object.Host, _declaredParent, _detached);
 
+        if (Object.Host != null && !releasedHere) {
+            var current = UsesParentSpace ? Object.Host.transform.localPosition : Object.Host.transform.position;
+            var movedHere = HandoverPosition.MovedHere(_handedOverPosition.HasValue,
+                _handedOverPosition.HasValue ? Vector3.Distance(current, _handedOverPosition.Value) : 0f,
+                _model.KeepsOriginalOn);
+            if (movedHere) {
+                Logger.Info($"  Entity ({Id}, {Type}) was moved here while the replica stood in for it; it stays " +
+                            "where this client's machines put it");
+                releasedHere = true;
+            }
+        }
+
         if (UsesParentSpace) {
             Logger.Debug("  Entity has parent, only setting local transform");
 
@@ -276,6 +295,7 @@ internal partial class Entity {
 
             var clientPos = HandoverPosition.Choose(_hasReceivedPosition, _receivedPosition, _initialPosition,
                 releasedHere, Object.Host.transform.position);
+            Logger.Info($"  Entity ({Id}, {Type}) placed at {(UnityEngine.Vector2) clientPos}; received {(_hasReceivedPosition ? ((UnityEngine.Vector2) _receivedPosition).ToString() : "nothing")}, original was at {(UnityEngine.Vector2) Object.Host.transform.position}");
 
             // Subtracting the parent's position ignores a scaled or rotated parent and moved such enemies far from
             // where they were, sometimes under the floor; the world position is placed directly instead.

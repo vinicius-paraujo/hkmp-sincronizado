@@ -26,4 +26,22 @@ internal static class HandoverPosition {
     /// <param name="current">Where the original is on this client.</param>
     public static T Choose<T>(bool received, T lastReceived, T initial, bool releasedHere, T current) =>
         releasedHere ? current : Choose(received, lastReceived, initial);
+
+    /// <summary>Distance below which the original counts as not moved, to ignore rounding.</summary>
+    private const float MoveTolerance = 0.01f;
+
+    /// <summary>
+    /// Whether something on this client moved the original while the replica stood in for it.
+    /// </summary>
+    /// <remarks>
+    /// The original is switched off while the replica follows the scene host, so only this client's own machines
+    /// can move it then, such as an arena that runs on every player and brings its next wave in from outside the
+    /// room. The previous host's last position can predate that wave by a few frames, and would put the enemy back
+    /// outside the room, where no player reaches it; the arena's placement holds instead.
+    /// </remarks>
+    /// <param name="handedOver">Whether this client handed the body to the replica before, so it knows where it left it.</param>
+    /// <param name="distance">How far the original is from where this client left it.</param>
+    /// <param name="keptOn">Whether the original stays on and simulated while the replica follows the host.</param>
+    public static bool MovedHere(bool handedOver, float distance, bool keptOn) =>
+        handedOver && !keptOn && distance > MoveTolerance;
 }

@@ -20,5 +20,21 @@ namespace Sincroniza.Barrier.Tests {
         public void An_enemy_not_released_here_takes_the_position_the_previous_host_sent() =>
             Assert.Equal(69.6f, HandoverPosition.Choose(true, 69.6f, 134.5f,
                 releasedHere: false, current: 10.1f));
+
+        [Fact]
+        public void An_enemy_this_clients_arena_brought_in_meanwhile_stays_where_it_was_brought() =>
+            Assert.True(HandoverPosition.MovedHere(handedOver: true, distance: 128f, keptOn: false));
+
+        [Fact]
+        public void An_enemy_left_where_it_was_handed_over_takes_the_previous_hosts_position() =>
+            Assert.False(HandoverPosition.MovedHere(handedOver: true, distance: 0.001f, keptOn: false));
+
+        [Fact]
+        public void An_enemy_never_handed_over_here_has_no_place_to_compare_with() =>
+            Assert.False(HandoverPosition.MovedHere(handedOver: false, distance: 128f, keptOn: false));
+
+        [Fact]
+        public void An_original_kept_on_moves_by_itself_and_takes_the_previous_hosts_position() =>
+            Assert.False(HandoverPosition.MovedHere(handedOver: true, distance: 5f, keptOn: true));
     }
 }
