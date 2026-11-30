@@ -18,130 +18,229 @@
 
 # HKMP Sincronizado
 
-A version of [HKMP](https://github.com/Extremelyd1/HKMP) 3.0.0 for [Sincroniza](https://github.com/vinicius-paraujo/sincroniza), a mod that balances and synchronizes multiplayer events in Hollow Knight. The Sincroniza installer installs this build, so players don't need to build or install it by hand.
+A version of [HKMP](https://github.com/Extremelyd1/HKMP) 3.0.0 for [Sincroniza](https://github.com/vinicius-paraujo/sincroniza), a mod that turns Hollow Knight into a shared playthrough: fights, abilities, inventory and progress belong to the whole group. The Sincroniza installer installs this build, so players never build or install it by hand.
 
 If you don't use Sincroniza, use the [original HKMP](https://github.com/Extremelyd1/HKMP).
 
-## Why it exists
+## Why a fork, and not a contribution to HKMP?
 
-Sincroniza runs on top of HKMP. Some problems we found while testing it can't be fixed from an addon, because they're inside HKMP:
+It's the first question everyone asks, so it comes first.
 
-- a player was disconnected after 5 seconds without packets;
-- when the player simulating a room died or left, the boss could freeze for everyone else;
-- an enemy killed by one player stayed dead for the whole group until the end of the save;
-- a player entering a room could miss the initial state of its enemies;
-- one lost fragment of a large packet could stop a client from reading anything else the server sent.
+HKMP was built on a simple premise: the player who walks into a room first, the *scene host*, runs that room's enemies, and that hardly ever changes. Everyone else sees copies that follow what the scene host sends. Handing the room over exists, but only when the scene host leaves, and the code treats it as a rare event. The same goes for the network: the connection *is* the player, and when it drops, the player goes back to the menu.
 
-Each change below says what broke, what we changed and how we tested it.
+Sincroniza starts from the opposite premise. In a shared fight, the scene host can die, disconnect or go quiet at any moment, and the fight has to carry on exactly where it was, in the middle of an attack if that's where things were. A player whose network drops for a few seconds has to stay in the game. That isn't one more feature on top of HKMP. It changes the ground HKMP stands on: the transport, how players get into the server, the threads, the entity system, and what addons can expect from all of them.
 
-## Upstream
+A few of the fixes here are small and self-contained, and they also break the original HKMP. Those are marked **upstream** below, and we want to offer them to the HKMP author one by one. The rest only make sense together, and together they change assumptions other HKMP addons rely on. Sending them as pull requests would mean asking HKMP to adopt Sincroniza's premise, which isn't our call to make.
 
-HKMP 3.0.0 is on the main branch of the original repository, but it was never released. The latest release is 2.4.3, and the repository hasn't had commits since October 2025. Sincroniza needs 3.0.0 working now, so we keep this version.
+There's also the timing. HKMP 3.0.0 lives on the main branch of the original repository but was never released; the latest release is still 2.4.3. Between October 2025 and late November 2026 the repository received one small fix. Sincroniza needs 3.0.0 working now.
 
-Bugs that also exist in the original HKMP are marked **upstream**. We plan to report them and offer the fixes to the HKMP author, so this fork gets smaller over time.
+All credit for HKMP goes to [Extremelyd1](https://github.com/Extremelyd1) and its contributors.
 
-The fork changes when Sincroniza needs something that only HKMP can do. HKMP addons should keep working, but we haven't tested any yet.
+## At a glance
 
-## Base
+The first commit of this repository is an exact copy of upstream commit [`f7c35d9`](https://github.com/Extremelyd1/HKMP/commit/f7c35d96f84c3d7b671fc4283795a07b4df97227) (HKMP 3.0.0). Every change since then is its own commit, with a message that explains why it was made.
 
-The first commit of this repository is an exact copy of upstream commit [`f7c35d9`](https://github.com/Extremelyd1/HKMP/commit/f7c35d96f84c3d7b671fc4283795a07b4df97227) (HKMP 3.0.0). Every change since then is a separate commit that explains why it was made. The assembly keeps the version number 3.0.0, so the Sincroniza installer tells builds apart by their SHA-256.
+| Area | What changed | Read more |
+|---|---|---|
+| [Connection and session](#connection-and-session) | A dropped connection no longer drops the player; reconnection without leaving the game | [How Sincroniza handles the network](https://sincroniza.markineo.com.br/internals/network/) |
+| [Packet delivery](#packet-delivery) | Framed fragments, one resend per lost packet, a reliable channel that survives reconnection | [How Sincroniza handles the network](https://sincroniza.markineo.com.br/internals/network/) |
+| [Threads and the scene host](#threads-and-the-scene-host) | One owner for each piece of state; the server decides who runs each room, with epochs | [Threads and scene host](https://sincroniza.markineo.com.br/internals/network-threads/) |
+| [Entities](#entities) | Roles as objects, a two-phase handover, one body state, two authority models | [How Sincroniza handles entities](https://sincroniza.markineo.com.br/internals/entities/) |
+| [Shared world](#shared-world) | Inventory, map and world progress belong to the group; enemies come back at benches | [Shared progress](https://sincroniza.markineo.com.br/game/shared-progress/) |
+| [Joining, hosting and the menu](#joining-hosting-and-the-menu) | Clean sessions, clear refusals, a translated menu | [Host and connect](https://sincroniza.markineo.com.br/play/host-and-connect/) |
+| [For addons](#for-addons) | Thread contract, connection events, log sinks, reentrant actions | |
 
-## Changes
+The packet format changed, so a client and a server must run the same build of this fork. The assembly keeps the version number 3.0.0, and the Sincroniza installer tells builds apart by their SHA-256.
 
-### Connection drop tolerance
+## What changed
 
-**Without it.** A player whose connection stalled for five seconds was disconnected. Behind a tunnel or a busy Wi-Fi this happened several times per session. When the player who simulated a room (the *scene host*) dropped, every enemy in that room froze for everyone else.
+What follows is an overview. Each area has a full article in the [documentation](https://sincroniza.markineo.com.br), with the reasoning and more diagrams.
 
-**Changes.**
+### Connection and session
 
-- A silent peer is disconnected after 30 seconds instead of 5; the DTLS handshake waits up to 15 seconds.
-- Both sides report when the other side has been silent for 5 seconds and when it answers again. The client exposes these as events, so an addon can pause the game and reconnect from inside it.
-- On the server, a silent scene host hands its rooms to another player in the room, preferring one who is still answering. The previous host is told too, so it stops simulating the room when it comes back.
-- **Upstream:** when a player disconnects, the scene host is transferred before the player is removed. Before, the removal came first, the transfer found no player and the room was left without a host.
-- **Upstream:** logging in again with the same name and the same authentication key replaces the stale session instead of being refused as "name in use". A clear message explains when a name really is taken.
-- **Upstream:** the chunk sender resets its slice index and acknowledgements at the start of each chunk. Before, a second large transfer in the same process overflowed the index and the reconnection stayed in `Connecting` forever.
+HKMP treated the connection and the player as the same thing. Four things kept a game from surviving a shaky network: the server did one handshake at a time for everyone, with no deadline; the session was tied to the address and port, so a tunnel that changed the port made the player look like a stranger with a name already in use; five seconds without packets sent the player back to the menu; and data that arrived before its handler existed was confirmed and then thrown away.
 
-**Verified** with two game copies: silence in both directions on the local network, a tunnel interrupted for 12 seconds followed by an automatic reconnection, and a silent scene host replaced by the other player.
+The fork pulls apart three ideas HKMP treated as one:
 
-### Scene host handover
+- the **peer** is the encrypted connection with an address;
+- the **session** is the player's presence in the game, identified by a token the server hands out on entry;
+- the **player** is identified by their authentication key.
 
-When the scene host leaves a room, another player takes over the simulation of every entity in it. Several things went wrong in that moment:
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> Admitting
+    Admitting --> Active: accepted
+    Admitting --> Refusing: refused
+    Refusing --> Ended: reason delivered
+    Active --> Suspended: 5 s of silence
+    Suspended --> Active: packet or resume
+    Suspended --> Ended: 30 s, leave or game reopened
+    Active --> Ended: leave
+```
 
-- **Upstream:** an entity whose original object had already been destroyed threw an exception that stopped the handover, so the following entities, often the boss, never got a host. Each entity is now handed over on its own, and a missing object is skipped.
-- **Upstream:** the same exception while becoming scene host on entering a room left later entities inactive. Hornet in Greenpath stayed invisible for the whole fight.
-- The new host restores the entity's health from the last authoritative value, instead of the health its own copy had when the room loaded.
-- The new host restores the position from the last position it received, or from the room's initial position when none was ever sent. Before, it used its replica's position, and a replica can fall while the real boss stands still during an intro.
-- A body is made dynamic only when its collider is enabled. Before, the handover made a collider-less boss dynamic, and it fell through the floor.
-- The active state of child objects, such as damage boxes, moves with the entity.
-- A dead entity's state is kept on the server, so a player entering the room later finds it dead instead of alive.
+A silent session is **suspended**, not dropped. The rooms it ran go to another player, so no fight waits for it, and the client tries to resume over a new connection with its token. After 30 seconds the server ends the session, and a late attempt gets in as a new player in the same answer. A player who reopens a closed or crashed game replaces their own suspended session instead of being refused as "name in use".
 
-**Verified** by unit tests for the position choice and the child state, and in game: the scene host dies during the Gruz Mother, Broken Vessel, Hornet and False Knight fights, and the other player finishes the fight.
-
-### Shared world
-
-These changes are mostly data, in `Resource/save-data.json`, which says for each save field whether it belongs to the server (shared) or to each player.
-
-- 158 inventory fields are shared, such as abilities, charms, masks, vessels, notches, upgrades, keys and consumables. Seven fields HKMP did not sync are added, such as the vessel fragments and notches sold by Sly and the broken fragile charms.
-- Area maps, placed markers and the NPC progress that changes the world are shared; the journal's "new entry" notices stay per player.
-- **Upstream:** 832 room objects that reset when resting at a bench are marked semi-persistent, and the server can forget their state on request. Before, an enemy killed by anyone stayed dead for the whole group until the end of the save.
-- The two-stop lifts of the Stag stations and Crystal Peak are synced entities, like the City lifts. Before, each player simulated their own lift, and whoever stayed behind saw the other player float.
+Getting in goes through a stateless cookie filter, one peer per address, up to four handshakes at once with a deadline each, and an admission step that always says why a player was refused. Every network deadline lives in a single table, `ConnectionTimeouts`, and the relations between them are tested.
 
 ### Packet delivery
 
-These changes alter the packet format, so the client and the server must use the same build of this fork.
+- **Upstream:** a packet larger than 1200 bytes was cut into datagrams with no fragment header, and the receiver joined them assuming none was lost or reordered. One lost fragment misaligned every packet after it until the client reconnected. Each fragment now carries the packet's identifier, its index and the total, and an incomplete packet is dropped after one second like any other lost packet.
+- Lost reliable data is resent once per packet, in rounds of limited size. Before, every resend was added to the next packet, and a burst of losses built ever larger packets that were easier to lose again.
+- A lost packet whose data arrived through a resend no longer confirms the older data it carried. The send timer no longer runs two sends at once, which gave two packets the same number.
+- The reliable channel belongs to the session, not the connection. When resuming switches connections, the numbering, the record of what arrived and what still needs confirming all come along, so no reliable data is lost or handled twice.
+- **Upstream:** the chunk sender resets its state at the start of each chunk. A second large transfer in the same process used to overflow the index and leave the connection in `Connecting` forever.
+- **Upstream:** a client reused its update state across connections, so after a reconnection its acknowledgements pointed to the previous session's packets.
 
-- **Upstream:** a packet larger than 1200 bytes was cut into several datagrams with no fragment header, and the receiver joined them assuming none was lost or reordered. One lost fragment misaligned every packet read after it, and the client stopped processing the server's updates until it reconnected. Each fragment now carries the packet's identifier, its index and the total. The receiver reassembles fragments in any order and discards an incomplete packet after one second, which is then treated like any other lost packet.
-- Lost reliable data is kept once per packet until the other side confirms it, and each round of resends is limited in size. Before, resent data was added to the next packet, and a burst of losses built ever larger packets that were easier to lose again.
-- **Upstream:** a client reused its update state across connections, so after a reconnection its acknowledgements pointed to the previous session's packet numbers and the server kept resending data. The state is reset at the start of each connection.
-- The server numbers its scene host decisions. A resent decision that arrives after a newer one is ignored, so it can't give the role back to a player who already lost it.
+### Threads and the scene host
 
-**Verified** by unit tests for fragment reassembly, pending resends and decision order, and in game with a battery of 11 boss fights between two copies, five on the same machine and six over an internet tunnel, with no reconnection pause.
+In HKMP 3.0.0, Unity's main thread, the packet thread and the timers all changed the server's state with no coordination. The fork follows one rule: each piece of state has a single thread that owns it, and the others hand it messages.
 
-### Joining and hosting
+- On the **server**, a dedicated core thread owns sessions, admission, rooms and server addons. The network thread runs under a supervisor that restarts it and gives up, with a reason, after five crashes in a row.
+- On the **client**, Unity's main thread owns everything, and the other threads post to a mailbox it empties once per frame. A message that fails no longer takes the rest of the round with it.
+- Hosting a game is a sequence of states: the save only loads once the server is open and the local client is in, and any failure undoes everything before returning to the menu.
 
-- **Upstream:** the server finished a login before the response was queued, and a rejected client kept its session, so a retry couldn't connect. A login now completes with its response, and a rejected attempt is released before the retry.
-- **Upstream:** the server save lives as long as the game. Hosting again in the same game kept the previous session's players, and a new game was seeded from the save loaded before it. Each hosted session now starts empty.
-- **Upstream:** receiving the save always enabled the dash, so every player who joined could dash without the Mothwing Cloak.
-- The multiplayer menu was redesigned, with its text and connection errors translated into the game's language. A rejected connection says why, such as a name already in use or a different Sincroniza version.
+The server now decides the scene host of every room in one place, `RoomHostAssignment`. Every reason for a handover, whether the scene host left, went silent or disconnected, goes through the same method. The pick prefers players who are answering, then the host of the game, then the lowest id.
 
-### Thread safety
+```mermaid
+sequenceDiagram
+    participant A as Player A (epoch 3)
+    participant S as Server
+    participant B as Player B
+    S->>B: you are the scene host, epoch 4, dead enemies
+    S->>A: you are no longer the scene host
+    A-->>S: late state from epoch 3
+    Note over S: epoch 3 is not 4: state dropped
+    A-->>S: death from epoch 3
+    Note over S: deaths are facts: accepted and passed on
+```
 
-- **Upstream:** when a player enters a room, the server builds the "already in scene" packet with a copy of each entity's state-machine data, taken under a lock. Before, the packet referenced the live data, and the send thread could read it while the scene host's updates were being merged into it. The packet then failed with "Collection was modified", and the player entering the room got no initial state for that room's entities.
-- The list of loggers is replaced rather than modified, so a logger can be added while network threads are logging.
+Each stretch of a room under the same scene host has an **epoch**, and every message about its enemies carries one. A late message from the previous scene host can no longer undo what the new one did. Deaths are the exception: the server keeps the list of dead enemies for every room, and the new scene host receives it with the handover.
 
-**Verified** by unit tests that read thousands of copies while another thread keeps merging into the original.
+- **Upstream:** when a player disconnected, they were removed before the handover, which then found nobody to hand over to, and every enemy in the room froze.
+- **Upstream:** the "already in scene" packet referenced live state-machine data, and the send thread could read it while it was being merged. The player entering the room then got no initial state for its enemies.
 
-### Logging
+### Entities
 
-- `Hkmp.Logging.LogSinks.Add` lets an addon receive HKMP's own messages. Sincroniza uses it to keep one log file per game copy and per session; the Modding API log is shared by every copy installed on the same machine.
-- Repetitive detail moved from the information level to the debug level: hooked state-machine actions, animations, components added to entities, collider changes and save-sync updates. A ten-minute two-player session went from about 1.5 MB to about 130 kB of log, without losing room, host or entity events.
+Every synced enemy is an `Entity` with two objects: the **original**, the game's own enemy, which runs on the scene host, and the **replica**, which repeats what comes over the network on everyone else's game. In Sincroniza the switch between them happens all the time, so most of this fork is about that moment.
 
-## Known issues
+The original `Entity` class had about 1,770 lines and answered "am I the scene host?" with booleans everywhere. It's now split by job (publishing, replication, handover, game hooks, hierarchy), and the role is an object, using the *State* pattern:
 
-- Compatibility with other HKMP addons has not been tested.
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> Undetermined
+    Undetermined --> Host: this player hosts
+    Undetermined --> Replica: someone else hosts
+    Host --> Replica: MakeClient
+    Replica --> Host: MakeHost
+```
 
-## Building
+Becoming the scene host happens in two phases. First every entity in the room gets ready: its body is placed, what's switched on is restored, the physics come back and the state machines receive the previous host's values. Only then do all the machines re-enter their states, in the same frame, so a projectile that reports back to its boss never finds the boss still waiting.
+
+Re-entering a state means running its actions again, and some actions can't happen twice. A table of action categories decides what runs again: deciding, waiting, detecting and moving do; creating, notifying, accumulating and effects don't. Addons can mark their own actions with an attribute.
+
+Other changes in the same area:
+
+- **Body state.** Visibility, life, collision, animation and damage now travel together in one `BodyState`, sent whole on every change and periodically. A lost message no longer leaves a replica half drawn.
+- **Two authority models.** A *followed* entity, such as an enemy, runs only on the scene host. A *local* entity, such as an arena or a controller, runs on every player, and a handover only gives it the host role. An arena that brings in a wave on this player keeps that wave where it put it.
+- **Placing the body.** The new host places the body where the previous host last reported it, or where the room placed it when nothing was ever sent. A replica can fall while a boss stands still during an intro.
+- **Initialization once.** An entity's initialization runs once across every change of scene host, and its scale and the references it found are kept.
+- **Children.** Hornet's needle and its tink are child entities that change owners with her. A Spiny Husk corpse is its own entity, so its spines are the same for everyone.
+- **Boss scenes.** The objects of a boss scene loaded on top of the room are taken over at a handover too.
+- **Camera locks** are no longer synced. Each player runs the room's locks themselves, so a lock the room switches on by itself, as after the Soul Master's floor breaks, works for everyone.
+- **Upstream:** an entity whose original had been destroyed threw an exception that stopped the handover, and the entities after it, often the boss, never got a host. Each entity is now handed over on its own.
+
+### Shared world
+
+These changes are mostly data, in `Resource/save-data.json`, which says for each save field whether it belongs to the server or to each player.
+
+- 158 inventory fields are shared, such as abilities, charms, masks, vessels, notches, keys and consumables, including seven HKMP didn't sync.
+- Area maps, placed markers and the NPC progress that changes the world are shared; journal notices stay per player.
+- **Upstream:** 832 room objects that reset at benches are semi-persistent, and the server forgets them on request. Before, an enemy killed by anyone stayed dead for the whole group until the end of the save.
+- The two-stop lifts of the Stag stations and Crystal Peak are synced entities, like the City lifts.
+- Geo rocks and new persistent values are accepted from any player.
+
+### Joining, hosting and the menu
+
+- **Upstream:** a login completed before its response was queued, and a rejected client kept its session, so a retry couldn't connect.
+- **Upstream:** the server save lived as long as the game, so hosting again kept the previous session's players. Each hosted session now starts empty.
+- **Upstream:** receiving the save enabled the dash for every player who joined, with or without the Mothwing Cloak.
+- **Upstream:** stopping the server cleared the player list without telling addons that each player left.
+- Update packets received while joining wait until their handlers exist.
+- The multiplayer menu was redesigned, with its text and errors translated into the game's language. A refusal says why, such as a name already in use, the same key in another game or a different Sincroniza version. The quick map shows each player's ping.
+
+### For addons
+
+HKMP addons should keep working, but we haven't tested any yet. What's new for them:
+
+- **Thread contract.** Server addon handlers, player events and commands run on the server core; `Schedule`, `RunInBackground` and `Post` move work on and off it. Client addon handlers and events run on Unity's main thread.
+- **Connection events.** The client reports when the server goes silent and when it answers again, so an addon can pause the game during a reconnection.
+- **Log sinks.** `Hkmp.Logging.LogSinks.Add` lets an addon receive HKMP's own messages. Repetitive detail moved to the debug level: a ten-minute session went from about 1.5 MB of log to about 130 kB.
+- **Reentrant actions.** An addon's state-machine action can declare how it behaves when a new scene host re-enters its state.
+
+## Working with the fork
+
+The full guide, including when a change belongs here and when it belongs in the mod, is in [The HKMP fork](https://sincroniza.markineo.com.br/contributing/hkmp-fork/).
+
+### Building
 
 Requirements: the .NET SDK and a Hollow Knight 1.5 install with the [Modding API](https://github.com/hk-modding/api).
 
-1. Copy `HKMP/LocalBuildProperties_example.props` to `HKMP/LocalBuildProperties.props` and point it at the game's `Managed` folder. That file is ignored by git, and the game's assemblies are never part of this repository.
-2. Build in Release:
+1. Clone the repository:
+
+   ```
+   git clone https://github.com/vinicius-paraujo/hkmp-sincronizado.git
+   ```
+
+2. Copy `HKMP/LocalBuildProperties_example.props` to `HKMP/LocalBuildProperties.props` and fill in both properties. That file is ignored by git, and the game's assemblies are never part of this repository.
+
+   | Property | What to set |
+   |---|---|
+   | `References` | The game's `hollow_knight_Data\Managed` folder, with the Modding API installed |
+   | `OutputDirectory` | The `Mods\HKMP` folder of the game copy you test with |
+
+3. Build in Release:
 
    ```
    dotnet build HKMP/HKMP.csproj -c Release
    ```
 
-3. The output is `HKMP/bin/Release/net472/HKMP.dll`. Install it in place of HKMP in the game's `Mods/HKMP` folder.
+Each build copies `HKMP.dll` to `OutputDirectory`. Close the game first, because Windows locks the files it has loaded.
 
-## Tests
-
-`HKMP.Tests` covers the parts of the fork that can run without the game: the handover position, the child state of entities, the copy of state-machine data across threads, fragment reassembly, pending resends and the order of scene host decisions. It compiles those source files directly against small doubles of the Unity types, so it needs no game assemblies.
+### Tests
 
 ```
-dotnet test HKMP.Tests
+dotnet test -c Release
 ```
 
-Behaviour that needs the game, such as handovers, reconnections and shared saves, is verified with the automated multiplayer scenarios of the Sincroniza development mod, which drive two or three game copies at once.
+The tests go from the cheapest layer to the most expensive:
+
+1. **`HKMP.Tests`** covers the parts that run without the game: state tables, the handover's choices (position, activity, clips, re-entry), fragment reassembly, pending resends, the order of scene host decisions and the copy of state-machine data across threads. It compiles those source files against small doubles of the Unity types, so it needs no game assemblies.
+2. **`HKMP.NetworkTests`** runs the real transport of the built `HKMP.dll` behind a proxy that delays, drops, duplicates, reorders and silences datagrams: admission, reconnection, resends and the scene host assignment.
+3. **In the game**, the Sincroniza development mod drives two or three game copies through automated scenarios: boss fights with bursts of scene host changes, silence in both directions, expired sessions and games closed by force, on the same machine and through an internet tunnel.
+
+### Testing with Sincroniza
+
+The mod builds against the HKMP installed in the game's `Mods\HKMP` folder, so once the fork is built there, the next mod build uses it. To test with two game copies, both need the same `HKMP.dll`.
+
+Players never build the fork. The installer carries a fixed HKMP build and accepts only the hash registered in its code, so a change reaches players when a Sincroniza version is released: the maintainer builds the accepted commit from a clean export and registers its hash in the installer. If you install Sincroniza over a copy with your own build, the installer asks before replacing it.
+
+## Contributing
+
+Before starting something big, open an [issue](https://github.com/vinicius-paraujo/hkmp-sincronizado/issues) or talk to us on [Discord](https://discord.gg/HVKdkHvQ9t). Sincroniza is in beta, and the way the mod and the fork talk to each other still changes between versions.
+
+- **Where it goes.** If an enemy freezes, disappears or comes back to life after the scene host changes, or the connection misbehaves, the cause is almost always here. Group rules, such as the wait, the difficulty or the Geo, belong in the [mod](https://github.com/vinicius-paraujo/sincroniza).
+- **Code style.** The fork follows the original HKMP style, described in [CONTRIBUTING.md](CONTRIBUTING.md) and applied by `.editorconfig`. Comments explain why, in English.
+- **Commits.** One change per commit, with an English message that explains why it was made. The history is what lets fixes be offered to the original HKMP one at a time.
+- **Tests.** Cover a change in the cheapest layer that can show it. Behaviour that only the game can show goes through the mod's scenarios.
+- **Changes in both repositories.** Open a pull request in each, say in each description which depends on which, and make sure the mod still builds against the current fork. The fork's pull request is reviewed first.
+
+## Known issues
+
+- Compatibility with other HKMP addons has not been tested.
+- The game's host is still a single point of failure: if their game closes, the session ends for everyone.
+- Through a tunnel, every player arrives with the same address, so banning by address bans everyone using it. Ban by key instead.
 
 ## License
 
