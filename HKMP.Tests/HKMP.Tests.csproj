@@ -19,6 +19,7 @@
 <Compile Include="../HKMP/Game/Client/Entity/LocalModel.cs" Link="Production/LocalModel.cs" />
 <Compile Include="../HKMP/Game/Client/Entity/ControllerDecision.cs" Link="Production/ControllerDecision.cs" />
 <Compile Include="../HKMP/Game/Client/Entity/HandoverVelocity.cs" Link="Production/HandoverVelocity.cs" />
+<Compile Include="../HKMP/Game/Client/Entity/ReentryScope.cs" Link="Production/ReentryScope.cs" />
 <Compile Include="../HKMP/Game/Client/Entity/SpawnIds.cs" Link="Production/SpawnIds.cs" />
 <Compile Include="../HKMP/Game/Client/Entity/HandoverExitChoice.cs" Link="Production/HandoverExitChoice.cs" />
 <Compile Include="../HKMP/Game/Client/Entity/HandoverFrame.cs" Link="Production/HandoverFrame.cs" />
@@ -34,6 +35,10 @@
 <Compile Include="../HKMP/Game/Client/Entity/Action/ReentryCategory.cs" Link="Production/ReentryCategory.cs" />
 <Compile Include="../HKMP/Game/Client/Entity/Action/ReentryRules.cs" Link="Production/ReentryRules.cs" />
 <Compile Include="../HKMP/Game/Client/Entity/Action/ReentryAnchors.cs" Link="Production/ReentryAnchors.cs" />
+<Compile Include="../HKMP/Game/Client/Entity/Component/EntityComponentType.cs" Link="Production/EntityComponentType.cs" />
+<None Include="../HKMP/Resource/entity-registry.json" Link="Production/entity-registry.json" CopyToOutputDirectory="PreserveNewest" />
+<Compile Include="../HKMP/Game/Client/Entity/Action/StateBoundActions.cs" Link="Production/StateBoundActions.cs" />
+<Compile Include="../HKMP/Util/IsolatedCalls.cs" Link="Production/IsolatedCalls.cs" />
 <None Include="../HKMP/Resource/reentry-registry.json" Link="Production/reentry-registry.json" CopyToOutputDirectory="PreserveNewest" />
 <Compile Include="../HKMP/Networking/Packet/IPacket.cs" Link="Production/IPacket.cs" />
 <Compile Include="../HKMP/Math/Vector2.cs" Link="Production/Vector2.cs" />

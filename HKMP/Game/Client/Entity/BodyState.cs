@@ -60,6 +60,9 @@ internal sealed class BodyState {
     /// </summary>
     public List<BodyChildren.Node> Children { get; private set; } = new List<BodyChildren.Node>();
 
+    /// <summary>How the body and its own children are drawn: sprites, colours and the animation under way.</summary>
+    public BodyLooks Looks { get; private set; }
+
     /// <summary>
     /// Whether the game took a child entity out of the entity it is declared a child of, as Hornet's needle is taken
     /// out of her when thrown. Its position is then sent in the room's space instead of relative to that parent.
@@ -67,7 +70,7 @@ internal sealed class BodyState {
     public bool Detached { get; private set; }
 
     /// <summary>Whether a replica drawn from this state should be visible.</summary>
-    public bool Visible => Shown && Alive && !Carried;
+    public bool Visible => HandoverActivity.ReplicaShown(Shown, Alive);
 
     /// <summary>Reads the state of a body: the original on the scene host, or the replica when nothing arrived.</summary>
     /// <param name="body">The object to read.</param>
@@ -95,6 +98,7 @@ internal sealed class BodyState {
             HasDamage = damage != null,
             Damage = damage != null ? damage.damageDealt : 0,
             Children = BodyChildren.Read(body),
+            Looks = BodyLooks.Of(body),
         };
     }
 
@@ -134,8 +138,8 @@ internal sealed class BodyState {
     /// <param name="entity">The entity's description, for the log.</param>
     public void ApplyChildrenTo(GameObject original, string entity) {
         var missing = BodyChildren.Apply(original, Children);
-        if (missing > 0) {
-            Logger.Warn($"  Entity {entity} lacks {missing} of the {BodyChildren.Count(Children)} own children its body state lists; those were skipped");
+        if (missing.Count > 0) {
+            Logger.Warn($"  Entity {entity} lacks {missing.Count} of the {BodyChildren.Count(Children)} own children its body state lists; those were skipped: {string.Join(", ", missing.ToArray())}");
         }
     }
 
@@ -159,6 +163,7 @@ internal sealed class BodyState {
         if (HasDamage) packet.Write(Damage);
 
         WriteChildren(packet, Children);
+        Looks.Write(packet);
     }
 
     public static BodyState Read(Packet packet) {
@@ -181,6 +186,7 @@ internal sealed class BodyState {
         if (state.HasDamage) state.Damage = packet.ReadInt();
 
         state.Children = ReadChildren(packet);
+        state.Looks = BodyLooks.Read(packet);
         return state;
     }
 
@@ -214,7 +220,8 @@ internal sealed class BodyState {
             || other.HasBody != HasBody || other.Gravity != Gravity || other.Kinematic != Kinematic
             || other.Invincible != Invincible || other.HasDamage != HasDamage || other.Damage != Damage
             || other.Detached != Detached
-            || !BodyChildren.Same(other.Children, Children)) {
+            || !BodyChildren.Same(other.Children, Children)
+            || (Looks == null ? other.Looks != null : !Looks.SameAs(other.Looks))) {
             return false;
         }
 
@@ -225,5 +232,5 @@ internal sealed class BodyState {
         $"shown {Shown}, alive {Alive}, carried {Carried}, collider {Collider}, renderer {Renderer}, clip '{Clip}'" +
         (HasBody ? $", gravity {Gravity}, kinematic {Kinematic}" : "") +
         $", invincible {Invincible}" + (Detached ? ", detached" : "") + (HasDamage ? $", damage {Damage}" : "") +
-        $", {BodyChildren.Count(Children)} own children";
+        $", {BodyChildren.Count(Children)} own children" + (Looks != null ? $", look {Looks}" : "");
 }

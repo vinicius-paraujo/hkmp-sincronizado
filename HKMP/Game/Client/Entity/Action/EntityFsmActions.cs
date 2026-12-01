@@ -66,7 +66,11 @@ internal static class EntityFsmActions {
     /// <summary>
     /// List of actions that are executing while in a state and need to be stopped again when the state is exited.
     /// </summary>
-    private static readonly List<ActionInState> ActionsInState = new();
+    /// <summary>The actions replicas run while their machine stays in a state.</summary>
+    private static readonly StateBoundActions InState = new(message => Logger.Info($"  {message}"));
+
+    /// <summary>Whether <see cref="InState"/> runs every frame yet.</summary>
+    private static bool _inStateTicks;
     
     /// <summary>
     /// Static constructor that initializes the set and dictionaries by checking all methods in the class.
@@ -383,20 +387,27 @@ internal static class EntityFsmActions {
     /// </summary>
     /// <param name="fsm">The FSM that changed states.</param>
     /// <param name="stateName">The name of the state that was changed to.</param>
-    public static void RegisterStateChange(HutongGames.PlayMaker.Fsm fsm, string stateName) {
-        Logger.Debug($"RegisterStateChange: {fsm.Name}, {stateName}");
-    
-        for (var i = ActionsInState.Count - 1; i >= 0; i--) {
-            var actionInState = ActionsInState[i];
-            
-            Logger.Debug($"  Action in state: {actionInState.Fsm.Name}, {actionInState.StateName}");
+    public static void RegisterStateChange(HutongGames.PlayMaker.Fsm fsm, string stateName) =>
+        InState.StateChanged(fsm, stateName);
 
-            if (actionInState.Fsm == fsm && actionInState.StateName != stateName) {
-                Logger.Debug("EntityFsmActions: state changed, cancelling action in state");
-                actionInState.ExitState();
-                ActionsInState.RemoveAt(i);
-            }
+    /// <summary>
+    /// Ends every action the given replica machine runs in its state, since it will not report another state: the
+    /// entity was taken over or destroyed.
+    /// </summary>
+    public static void EndActionsOf(HutongGames.PlayMaker.Fsm fsm, string reason) => InState.EndAllOf(fsm, reason);
+
+    /// <summary>
+    /// Runs an action on a replica for as long as its machine stays in the action's state.
+    /// </summary>
+    private static void RunInState(FsmStateAction action, System.Action end, System.Action everyFrame = null,
+        Func<bool> targetGone = null) {
+        if (!_inStateTicks) {
+            MonoBehaviourUtil.Instance.OnUpdateEvent += InState.Tick;
+            _inStateTicks = true;
         }
+
+        InState.Add(action.Fsm, action.State.Name, $"{action.GetType().Name} of '{action.Fsm.Name}'", end, everyFrame,
+            targetGone);
     }
 
     #region SpawnObjectFromGlobalPool
@@ -1139,13 +1150,7 @@ internal static class EntityFsmActions {
         Action();
 
         if (action.everyFrame) {
-            MonoBehaviourUtil.Instance.OnUpdateEvent += Action;
-            
-            new ActionInState {
-                Fsm = action.Fsm,
-                StateName = action.State.Name,
-                ExitAction = () => MonoBehaviourUtil.Instance.OnUpdateEvent -= Action
-            }.Register();
+            RunInState(action, end: null, everyFrame: Action, targetGone: () => particleSystem == null);
         }
 
         void Action() {
@@ -1181,13 +1186,7 @@ internal static class EntityFsmActions {
         Action();
 
         if (action.everyFrame) {
-            MonoBehaviourUtil.Instance.OnUpdateEvent += Action;
-            
-            new ActionInState {
-                Fsm = action.Fsm,
-                StateName = action.State.Name,
-                ExitAction = () => MonoBehaviourUtil.Instance.OnUpdateEvent -= Action
-            }.Register();
+            RunInState(action, end: null, everyFrame: Action, targetGone: () => particleSystem == null);
         }
 
         void Action() {
@@ -1443,7 +1442,8 @@ internal static class EntityFsmActions {
             return;
         }
 
-        var parent = gameObject.transform.parent;
+        // A replica stands in its original's place in the room, though it is created outside the room's hierarchy.
+        var parent = ReplicaPlaces.ParentInRoom(gameObject);
         if (parent == null) {
             action.storeResult.Value = null;
             return;
@@ -2797,15 +2797,9 @@ internal static class EntityFsmActions {
             audioSource.volume = action.volume.Value;
         }
         
-        var exitAction = () => {
-            audioSource.Stop();
-        };
-
-        new ActionInState {
-            Fsm = action.Fsm,
-            StateName = action.State.Name,
-            ExitAction = exitAction
-        }.Register();
+        RunInState(action, end: () => {
+            if (audioSource != null) audioSource.Stop();
+        });
     }
 
     #endregion
@@ -2835,11 +2829,7 @@ internal static class EntityFsmActions {
 
         var coroutine = MonoBehaviourUtil.Instance.StartCoroutine(Behaviour());
 
-        new ActionInState {
-            Fsm = action.Fsm,
-            StateName = action.State.Name,
-            Coroutine = coroutine
-        }.Register();
+        RunInState(action, end: () => MonoBehaviourUtil.Instance.StopCoroutine(coroutine));
         
         IEnumerator Behaviour() {
             while (true) {
@@ -2874,11 +2864,7 @@ internal static class EntityFsmActions {
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, FlingObjectsFromGlobalPoolTime action) {
         var coroutine = MonoBehaviourUtil.Instance.StartCoroutine(Behaviour());
         
-        new ActionInState {
-            Fsm = action.Fsm,
-            StateName = action.State.Name,
-            Coroutine = coroutine
-        }.Register();
+        RunInState(action, end: () => MonoBehaviourUtil.Instance.StopCoroutine(coroutine));
 
         IEnumerator Behaviour() {
             while (true) {
@@ -3201,47 +3187,4 @@ internal static class EntityFsmActions {
     }
 
     #endregion
-    
-    /// <summary>
-    /// Class that keeps track of an action that executes while in a certain state of the FSM.
-    /// </summary>
-    private class ActionInState {
-        /// <summary>
-        /// The FSM of the action that is executing.
-        /// </summary>
-        public HutongGames.PlayMaker.Fsm Fsm { get; init; }
-
-        /// <summary>
-        /// The name of the state in which this action executes.
-        /// </summary>
-        public string StateName { get; init; }
-
-        /// <summary>
-        /// The coroutine that should be stopped when the state is exited.
-        /// </summary>
-        public Coroutine Coroutine { private get; init; }
-
-        /// <summary>
-        /// The action that should be executed when the state is exited.
-        /// </summary>
-        public System.Action ExitAction { private get; init; }
-
-        /// <summary>
-        /// Register this action by adding it to the list.
-        /// </summary>
-        public void Register() {
-            ActionsInState.Add(this);
-        }
-
-        /// <summary>
-        /// Call when the state is exited, will stop the coroutine and execute the exit action.
-        /// </summary>
-        public void ExitState() {
-            if (Coroutine != null) {
-                MonoBehaviourUtil.Instance.StopCoroutine(Coroutine);
-            }
-            
-            ExitAction?.Invoke();
-        }
-    }
 }

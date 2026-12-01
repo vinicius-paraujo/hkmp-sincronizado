@@ -28,6 +28,7 @@ internal partial class Entity {
     [SuppressMessage("ReSharper", "CompareOfFloatsByEqualityOperator")]
     private void PublishFrame() {
         var transform = Object.Host.transform;
+        ReportFirstHostFrame();
 
         _detached = OriginalIsDetached();
         var newPosition = UsesParentSpace ? transform.localPosition : transform.position;
@@ -39,6 +40,8 @@ internal partial class Entity {
                 new Vector2(newPosition.x, newPosition.y)
             );
         }
+
+        PublishVelocity();
 
         const float epsilon = 0.0001f;
 
@@ -253,6 +256,22 @@ internal partial class Entity {
     /// </summary>
     private const float BodyStateRefreshSeconds = 2f;
 
+    /// <summary>
+    /// Sends the velocity of the body when it changes, so a next host goes on moving as the body does here. A state
+    /// can set the velocity once on entering and keep it, as Hornet's dash does; in its first frames no position shows
+    /// it yet, and a next host that guessed it from positions stood still in the air for good.
+    /// </summary>
+    private void PublishVelocity() {
+        if (UsesParentSpace) return;
+        var rigidbody = Object.Host.GetComponent<Rigidbody2D>();
+        if (rigidbody == null) return;
+
+        var velocity = rigidbody.velocity;
+        if (_lastVelocity == velocity) return;
+        _lastVelocity = velocity;
+        _netClient.UpdateManager.UpdateEntityVelocity(Id, new Vector2(velocity.x, velocity.y));
+    }
+
     /// <summary>The presentation this client last sent as scene host.</summary>
     private BodyState _publishedBodyState;
 
@@ -291,7 +310,7 @@ internal partial class Entity {
                 continue;
             }
 
-            if (EntityRegistry.TryGetEntry(parent.gameObject, out var entry) && entry.Type == EntityType.BattleScene) {
+            if (IsArena(parent.gameObject)) {
                 continue;
             }
 
@@ -299,5 +318,19 @@ internal partial class Entity {
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Whether the object runs an arena: a registered arena controller, or any object whose machine is the game's
+    /// arena machine.
+    /// </summary>
+    /// <remarks>
+    /// An arena that holds entities as children becomes a controller entity under another name, such as the Mantis
+    /// Lords' 'Mantis Battle'. Counted as a carrier, it would mark its cage, thrones and lords as held, and a new scene
+    /// host would leave them inside it, waiting for a release an arena never makes.
+    /// </remarks>
+    private static bool IsArena(GameObject obj) {
+        if (EntityRegistry.TryGetEntry(obj, out var entry) && entry.Type == EntityType.BattleScene) return true;
+        return obj.GetComponents<PlayMakerFSM>().Any(machine => machine.FsmName == "Battle Control");
     }
 }

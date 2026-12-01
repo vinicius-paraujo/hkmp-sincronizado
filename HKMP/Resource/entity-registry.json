@@ -144,7 +144,7 @@
         "type": "FalseKnight",
         "fsm_name": "FalseyControl",
         "components": [
-            "Velocity", "Music"
+            "Music"
         ],
         "children": [
             {
@@ -202,7 +202,7 @@
         "type": "BroodingMawlek",
         "fsm_name": "Mawlek Control",
         "components": [
-            "ZPosition", "GravityScale", "Music"
+            "ZPosition", "Music"
         ],
         "children": [
             {
@@ -278,10 +278,7 @@
     {
         "base_object_name": "Acid Walker",
         "type": "Durandoo",
-        "fsm_name": "Acid Walker",
-        "components": [
-            "Velocity"
-        ]
+        "fsm_name": "Acid Walker"
     },
     {
         "base_object_name": "Acid Flyer",
@@ -293,7 +290,7 @@
         "type": "MassiveMossCharger",
         "fsm_name": "Mossy Control",
         "components": [
-            "GravityScale", "Music"
+            "Music"
         ]
     },
     {
@@ -309,10 +306,7 @@
     {
         "base_object_name": "Lazy Flyer",
         "type": "Aluba",
-        "fsm_name": "Lazy Flyer",
-        "components": [
-            "Velocity"
-        ]
+        "fsm_name": "Lazy Flyer"
     },
     {
         "base_object_name": "Giant Buzzer",
@@ -339,7 +333,7 @@
         "type": "Hornet",
         "fsm_name": "Control",
         "components": [
-            "GravityScale", "Rotation", "Music"
+            "Rotation", "Music"
         ],
         "children": [
             {
@@ -347,7 +341,7 @@
                 "type": "HornetNeedle",
                 "fsm_name": "Control",
                 "components": [
-                    "Velocity", "Rotation"
+                    "Rotation"
                 ],
                 "children": [
                     {
@@ -704,7 +698,7 @@
         "type": "DungDefender",
         "fsm_name": "Dung Defender",
         "components": [
-            "GravityScale", "Music"
+            "Music"
         ]
     },
     {
@@ -876,7 +870,7 @@
         "type": "Nosk",
         "fsm_name": "Mimic Spider",
         "components": [
-            "GravityScale", "Music"
+            "Music"
         ]
     },
     {
@@ -1288,7 +1282,7 @@
         "type": "HollowKnight",
         "fsm_name": "Control",
         "components": [
-            "GravityScale", "Music"
+            "Music"
         ]
     },
     {
@@ -1342,10 +1336,7 @@
     {
         "base_object_name": "White Defender",
         "type": "WhiteDefender",
-        "fsm_name": "Dung Defender",
-        "components": [
-            "GravityScale"
-        ]
+        "fsm_name": "Dung Defender"
     },
     {
         "base_object_name": "Flamebearer Spawn",
@@ -1480,10 +1471,7 @@
     {
         "base_object_name": "Sly Boss",
         "type": "Sly",
-        "fsm_name": "Control",
-        "components": [
-            "GravityScale"
-        ]
+        "fsm_name": "Control"
     },
     {
         "base_object_name": "HK Prime",

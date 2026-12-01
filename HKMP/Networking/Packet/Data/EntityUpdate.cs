@@ -49,6 +49,11 @@ internal class EntityUpdate : BaseEntityUpdate {
     public Vector2 Position { get; set; }
 
     /// <summary>
+    /// The velocity of the entity's body on the scene host.
+    /// </summary>
+    public Vector2 Velocity { get; set; }
+
+    /// <summary>
     /// The scale data of the entity.
     /// </summary>
     public ScaleData Scale { get; set; }
@@ -97,6 +102,10 @@ internal class EntityUpdate : BaseEntityUpdate {
             packet.Write(Position);
         }
 
+        if (UpdateTypes.Contains(EntityUpdateType.Velocity)) {
+            packet.Write(Velocity);
+        }
+
         if (UpdateTypes.Contains(EntityUpdateType.Scale)) {
             Scale.WriteData(packet);
         }
@@ -129,6 +138,10 @@ internal class EntityUpdate : BaseEntityUpdate {
         // Based on the update types, we read the corresponding values
         if (UpdateTypes.Contains(EntityUpdateType.Position)) {
             Position = packet.ReadVector2();
+        }
+
+        if (UpdateTypes.Contains(EntityUpdateType.Velocity)) {
+            Velocity = packet.ReadVector2();
         }
             
         if (UpdateTypes.Contains(EntityUpdateType.Scale)) {
@@ -601,5 +614,6 @@ internal enum EntityUpdateType {
     Animation,
     Active,
     Data,
-    HostFsm
+    HostFsm,
+    Velocity
 }

@@ -25,6 +25,16 @@ public class HandoverActivityTests {
             replicaActive: true, replicaDead: false));
 
     [Fact]
+    public void A_replica_shows_what_the_host_shows_even_inside_another_entity() =>
+        Assert.True(HandoverActivity.ReplicaShown(shown: true, alive: true));
+
+    [Fact]
+    public void A_replica_of_a_hidden_or_dead_original_is_not_drawn() {
+        Assert.False(HandoverActivity.ReplicaShown(shown: false, alive: true));
+        Assert.False(HandoverActivity.ReplicaShown(shown: true, alive: false));
+    }
+
+    [Fact]
     public void Without_a_report_the_replica_decides() {
         Assert.True(HandoverActivity.OriginalActive(null, null, replicaActive: true, replicaDead: false));
         Assert.False(HandoverActivity.OriginalActive(null, null, replicaActive: false, replicaDead: false));

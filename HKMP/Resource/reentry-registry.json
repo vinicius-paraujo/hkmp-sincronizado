@@ -116,6 +116,7 @@
         "GetRandomObject": "Read",
         "GetRotation": "Read",
         "GetScale": "Read",
+        "GetSpeed2d": "Read",
         "GetTagCount": "Read",
         "GetVector2XY": "Read",
         "GetVelocity2d": "Read",

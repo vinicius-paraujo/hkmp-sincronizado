@@ -23,18 +23,22 @@ namespace Sincroniza.Barrier.Tests {
 
         [Fact]
         public void An_enemy_this_clients_arena_brought_in_meanwhile_stays_where_it_was_brought() =>
-            Assert.True(HandoverPosition.MovedHere(handedOver: true, distance: 128f, keptOn: false));
+            Assert.True(HandoverPosition.MovedHere(handedOver: true, distance: 128f, keptOn: false, carriedHere: false));
 
         [Fact]
         public void An_enemy_left_where_it_was_handed_over_takes_the_previous_hosts_position() =>
-            Assert.False(HandoverPosition.MovedHere(handedOver: true, distance: 0.001f, keptOn: false));
+            Assert.False(HandoverPosition.MovedHere(handedOver: true, distance: 0.001f, keptOn: false, carriedHere: false));
 
         [Fact]
         public void An_enemy_never_handed_over_here_has_no_place_to_compare_with() =>
-            Assert.False(HandoverPosition.MovedHere(handedOver: false, distance: 128f, keptOn: false));
+            Assert.False(HandoverPosition.MovedHere(handedOver: false, distance: 128f, keptOn: false, carriedHere: false));
 
         [Fact]
         public void An_original_kept_on_moves_by_itself_and_takes_the_previous_hosts_position() =>
-            Assert.False(HandoverPosition.MovedHere(handedOver: true, distance: 5f, keptOn: true));
+            Assert.False(HandoverPosition.MovedHere(handedOver: true, distance: 5f, keptOn: true, carriedHere: false));
+
+        [Fact]
+        public void An_enemy_still_inside_its_carrier_only_followed_it_and_takes_the_previous_hosts_position() =>
+            Assert.False(HandoverPosition.MovedHere(handedOver: true, distance: 5.6f, keptOn: false, carriedHere: true));
     }
 }

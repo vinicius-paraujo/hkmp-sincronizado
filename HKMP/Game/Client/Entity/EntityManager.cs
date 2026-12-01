@@ -191,6 +191,16 @@ internal class EntityManager {
 
         IsSceneHost = true;
 
+        // Before any original is switched on: switching one on can restart its machines, which can move other
+        // entities, and those moves are the handover's, not this client's play.
+        foreach (var entity in _entities.Values) {
+            try {
+                entity.NoteMoveWhileFollowed();
+            } catch (Exception e) {
+                Logger.Error($"Could not check whether entity ({entity.Id}, {entity.Type}) moved here:\n{e}");
+            }
+        }
+
         foreach (var entity in _entities.Values) {
             // One entity failing must not leave the remaining ones, such as a boss, without a host.
             try {
@@ -254,6 +264,16 @@ internal class EntityManager {
 
         IsSceneHost = false;
 
+        // Before any original is switched off: switching one off hides the entities inside it, whose bodies would
+        // then be kept as hidden.
+        foreach (var entity in _entities.Values) {
+            try {
+                entity.KeepLastBody();
+            } catch (Exception e) {
+                Logger.Error($"Could not keep the body of entity ({entity.Id}, {entity.Type}):\n{e}");
+            }
+        }
+
         foreach (var entity in _entities.Values) {
             try {
                 entity.MakeClient();
@@ -261,6 +281,7 @@ internal class EntityManager {
                 Logger.Error($"Could not make entity ({entity.Id}, {entity.Type}) a client entity:\n{e}");
             }
         }
+
     }
 
     /// <summary>
@@ -341,6 +362,10 @@ internal class EntityManager {
 
         if (entityUpdate.UpdateTypes.Contains(EntityUpdateType.Position)) {
             entity.UpdatePosition(entityUpdate.Position);
+        }
+
+        if (entityUpdate.UpdateTypes.Contains(EntityUpdateType.Velocity)) {
+            entity.UpdateVelocity(entityUpdate.Velocity);
         }
 
         if (entityUpdate.UpdateTypes.Contains(EntityUpdateType.Scale)) {

@@ -42,8 +42,14 @@ internal static class BodyChildren {
     /// Switches the own children of the body on or off as listed. A listed child the body does not have is skipped,
     /// and a child of the body that is not listed is left as it is.
     /// </summary>
-    /// <returns>How many listed children the body did not have.</returns>
-    public static int Apply(GameObject body, List<Node> nodes) {
+    /// <returns>The paths of the listed children the body did not have, at every depth.</returns>
+    public static List<string> Apply(GameObject body, List<Node> nodes) {
+        var missing = new List<string>();
+        Apply(body, nodes, string.Empty, missing);
+        return missing;
+    }
+
+    private static void Apply(GameObject body, List<Node> nodes, string path, List<string> missing) {
         var byName = new Dictionary<string, Queue<GameObject>>();
         foreach (Transform child in body.transform) {
             if (RegisteredEntities.IsEntity(child.gameObject)) {
@@ -58,19 +64,25 @@ internal static class BodyChildren {
             queue.Enqueue(child.gameObject);
         }
 
-        var missing = 0;
         foreach (var node in nodes) {
+            var nodePath = path + node.Name;
             if (!byName.TryGetValue(node.Name, out var matches) || matches.Count == 0) {
-                missing += 1 + Count(node.Children);
+                AddPaths(node, nodePath, missing);
                 continue;
             }
 
             var child = matches.Dequeue();
             child.SetActive(node.Active);
-            missing += Apply(child, node.Children);
+            Apply(child, node.Children, nodePath + "/", missing);
         }
+    }
 
-        return missing;
+    /// <summary>Adds the path of a missing child and of every child it lists.</summary>
+    private static void AddPaths(Node node, string path, List<string> missing) {
+        missing.Add(path);
+        foreach (var child in node.Children) {
+            AddPaths(child, path + "/" + child.Name, missing);
+        }
     }
 
     /// <summary>How many children the tree lists, at every depth.</summary>

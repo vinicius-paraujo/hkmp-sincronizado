@@ -42,6 +42,10 @@ internal static class HandoverPosition {
     /// <param name="handedOver">Whether this client handed the body to the replica before, so it knows where it left it.</param>
     /// <param name="distance">How far the original is from where this client left it.</param>
     /// <param name="keptOn">Whether the original stays on and simulated while the replica follows the host.</param>
-    public static bool MovedHere(bool handedOver, float distance, bool keptOn) =>
-        handedOver && !keptOn && distance > MoveTolerance;
+    /// <param name="carriedHere">Whether the original is still inside its carrier on this client. It then only
+    /// followed the carrier, which a handover can place where the previous host had it: a summoner gliding in moved
+    /// the enemy still inside it, and the enemy, released meanwhile on the previous host, stayed at the place it had
+    /// inside the summoner, outside the room.</param>
+    public static bool MovedHere(bool handedOver, float distance, bool keptOn, bool carriedHere) =>
+        handedOver && !keptOn && !carriedHere && distance > MoveTolerance;
 }

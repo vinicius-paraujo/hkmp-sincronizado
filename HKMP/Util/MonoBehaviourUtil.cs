@@ -28,8 +28,16 @@ internal class MonoBehaviourUtil : MonoBehaviour {
     }
 
     public void Update() {
-        OnUpdateEvent?.Invoke();
+        UpdateCalls.Call(OnUpdateEvent);
     }
+
+    /// <summary>
+    /// Calls the subscribers of <see cref="OnUpdateEvent"/>. A failure goes to the session log once, naming the
+    /// subscriber, and the others still run.
+    /// </summary>
+    private static readonly IsolatedCalls UpdateCalls = new IsolatedCalls((subscriber, exception) =>
+        Logging.Logger.Error($"Update subscriber {subscriber.Method.DeclaringType}.{subscriber.Method.Name} failed; " +
+                             $"the other subscribers still run. Further failures of it are not logged: {exception}"));
 
     /// <summary>
     /// Destroys all children of a given GameObject.

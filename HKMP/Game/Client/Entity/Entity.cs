@@ -124,7 +124,10 @@ internal partial class Entity {
     /// </summary>
     private Vector3 _lastScale;
 
-    /// <summary>The entity's motion on the scene host, from the positions this client received.</summary>
+    /// <summary>The velocity last sent as scene host; none until the first frame this client runs the original.</summary>
+    private UnityEngine.Vector2? _lastVelocity;
+
+    /// <summary>The entity's motion on the scene host, as that host reported it.</summary>
     private readonly HandoverVelocity _receivedVelocity = new HandoverVelocity();
     /// <summary>
     /// Whether the game object for the entity was last active.
@@ -200,6 +203,7 @@ internal partial class Entity {
             };
 
             DestroyManagedChildren(Object.Client);
+            ReplicaPlaces.Add(Object.Client, Object.Host);
 
             _hasParent = false;
         } else {
@@ -475,18 +479,6 @@ internal partial class Entity {
             addedComponentsString += " Collider";
         }
 
-        var hostRigidbody = Object.Host.GetComponent<Rigidbody2D>();
-        if (hostRigidbody != null) {
-            _components[EntityComponentType.Kinematic] = new KinematicComponent(
-                _netClient,
-                Id,
-                Object,
-                hostRigidbody
-            );
-
-            addedComponentsString += " Kinematic";
-        }
-
         var hostDamageHero = Object.Host.GetComponent<DamageHero>();
         var clientDamageHero = Object.Client.GetComponent<DamageHero>();
         if (hostDamageHero != null && clientDamageHero != null) {
@@ -558,6 +550,7 @@ internal partial class Entity {
     private void OnUpdate() {
         TrackLeftStart();
         WatchLocalDivergence();
+        Sample();
         if (Object.Host == null) {
             if (_lastIsActive) {
                 // If the host object was active, but now it null (or destroyed in Unity), we can send
@@ -729,8 +722,10 @@ internal partial class Entity {
         KeptOffEvents.Remove(Object.Host);
         RegisteredEntities.Remove(Object.Host);
         RegisteredEntities.Remove(Object.Client);
+        ReplicaPlaces.Remove(Object.Client);
         On.tk2dSpriteAnimator.Play_tk2dSpriteAnimationClip_float_float -= OnAnimationPlayed;
         On.ObjectPool.Recycle_GameObject -= ObjectPoolOnRecycleGameObject;
+        EndReplicaActions("the entity was destroyed");
 
         foreach (var component in _components.Values.Distinct()) {
             component.Destroy();

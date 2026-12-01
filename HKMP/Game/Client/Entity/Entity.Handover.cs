@@ -28,16 +28,27 @@ internal partial class Entity {
     public void MakeClient() {
         Logger.Info($"Making entity ({Id}, {Type}) a client entity");
 
-        // A later handover uses what the next host shows, which replaces this as soon as it arrives. Until then the
-        // body this client last showed is the latest real one: the role can return before the next host reports, and
-        // the replica's body, without its collider or physics, would then stand in for the entity.
-        _bodyState = Object.Host != null ? BodyState.Of(Object.Host, IsCarried(Object.Host), OriginalIsDetached()) : null;
         _keptEvents.Clear();
 
         ActivateGameObject.DoActivateGameObject -= OnDoActivateGameObject;
 
         HandBodyToReplica();
         AdoptReplicaRole();
+    }
+
+    /// <summary>
+    /// Keeps the body this client last showed, before it hands any entity of the room to the replicas. Called for
+    /// every entity of the room before any of them is made a client entity.
+    /// </summary>
+    /// <remarks>
+    /// A later handover uses what the next host shows, which replaces this as soon as it arrives. Until then the body
+    /// this client last showed is the latest real one: the role can return before the next host reports, and the
+    /// replica's body, without its collider or physics, would then stand in for the entity. Read after the entity's
+    /// parent was handed over, the body counted as hidden, since the parent's original was already switched off:
+    /// a Mantis Lord taken back that way stayed switched off in the middle of its attack, and the fight never ended.
+    /// </remarks>
+    public void KeepLastBody() {
+        _bodyState = Object.Host != null ? BodyState.Of(Object.Host, IsCarried(Object.Host), OriginalIsDetached()) : null;
     }
 
     /// <summary>
@@ -63,11 +74,33 @@ internal partial class Entity {
             var hostRenderer = Object.Host.GetComponent<MeshRenderer>();
             var clientRenderer = Object.Client.GetComponent<MeshRenderer>();
             if (hostRenderer != null && clientRenderer != null) clientRenderer.enabled = hostRenderer.enabled;
-            if (!_model.KeepsOriginalOn) Object.Host.SetActive(false);
+            // The replica was copied when the room started, and the host that switches children on never hears its
+            // own report of it: the Mantis Lords' cage brought its walls down here, and the replica stood in without
+            // them, so the whole arena vanished at every handover away from this client. Children the replica no
+            // longer has, such as death effects removed from it, are left out.
+            BodyChildren.Apply(Object.Client, BodyChildren.Read(Object.Host));
+            // Drawn as the original is, its children included: what machines and effects set on the drawing ran on
+            // the original only, such as a mask faded to clear or a clip that ended on its last frame.
+            BodyLooks.Of(Object.Host).ApplyTo(Object.Client, exact: true, AllowClientAnimation);
+            CopyInvincibility(Object.Host, Object.Client);
+            if (!_model.KeepsOriginalOn) MachineKeepingSwitch.SetActive(Object.Host, false);
             Object.Client.SetActive(hostActive);
         } else if (Object.Host != null && !_model.KeepsOriginalOn) {
             Object.Host.SetActive(false);
         }
+    }
+
+    /// <summary>
+    /// Gives the replica the original's invincibility. The replica hears of a change only from another host, and
+    /// the next host announces none while its value stays as this client left it: Uumuu, made invincible again here
+    /// as it recovered, kept taking hits on the replica of this client that handed it over.
+    /// </summary>
+    private static void CopyInvincibility(GameObject original, GameObject replica) {
+        var from = original.GetComponent<HealthManager>();
+        var to = replica.GetComponent<HealthManager>();
+        if (from == null || to == null) return;
+        to.IsInvincible = from.IsInvincible;
+        to.InvincibleFromDirection = from.InvincibleFromDirection;
     }
 
     /// <summary>
@@ -97,6 +130,7 @@ internal partial class Entity {
         // is sent again on the first update, even if it looks the same, so the next host never takes over without it.
         _publishedBodyState = null;
         _publishedBodyStateAt = 0f;
+        _lastVelocity = null;
 
         _awaitsReentry = false;
         if (!_model.ResumesAtHandover) {
@@ -113,10 +147,12 @@ internal partial class Entity {
 
         PlaceBody();
         RestoreActivity();
-        RestorePhysicsBody();
         AdoptHostRole();
         ResumeAnimation();
         PrepareMachines();
+        // After the machines: a first initialization sets up the body as the room starts it, such as Brooding
+        // Mawlek's gravity of 0 while it hangs asleep, and the previous host's body must replace that setup.
+        RestorePhysicsBody();
         _awaitsReentry = true;
     }
 
@@ -160,6 +196,36 @@ internal partial class Entity {
     /// replica; null before the first time.
     /// </summary>
     private Vector3? _handedOverPosition;
+
+    /// <summary>
+    /// Whether this client's own machines moved the original while the replica stood in for it, as noted when the
+    /// handover in progress began.
+    /// </summary>
+    private bool _movedWhileFollowed;
+
+    /// <summary>
+    /// Notes whether this client's own machines moved the original while the replica stood in for it. Called for
+    /// every entity of the room before any of them is taken over.
+    /// </summary>
+    /// <remarks>
+    /// Taking an entity over switches its original on, and a machine that restarts when switched on can move other
+    /// entities from its start state: False Knight's goes through 'Dormant', which lifts his head out of the room.
+    /// Measured after that, the head counted as moved by this client and stayed out of reach. Only what happened
+    /// before the handover counts.
+    /// </remarks>
+    public void NoteMoveWhileFollowed() {
+        _movedWhileFollowed = false;
+        if (Object?.Host == null || !_handedOverPosition.HasValue) return;
+
+        // The position was kept in the space the original was in when this client handed it over, which is the
+        // hierarchy it still has until the handover changes it.
+        var current = _hasParent && !OriginalIsDetached()
+            ? Object.Host.transform.localPosition
+            : Object.Host.transform.position;
+        _movedWhileFollowed = HandoverPosition.MovedHere(handedOver: true,
+            distance: Vector3.Distance(current, _handedOverPosition.Value), keptOn: _model.KeepsOriginalOn,
+            carriedHere: IsCarried(Object.Host));
+    }
 
     /// <summary>
     /// The body state a handover in progress applies: the previous host's, or the replica's when none arrived.
@@ -272,16 +338,10 @@ internal partial class Entity {
         _detached = _bodyState?.Detached ?? _detached;
         MatchHierarchy(Object.Host, _declaredParent, _detached);
 
-        if (Object.Host != null && !releasedHere) {
-            var current = UsesParentSpace ? Object.Host.transform.localPosition : Object.Host.transform.position;
-            var movedHere = HandoverPosition.MovedHere(_handedOverPosition.HasValue,
-                _handedOverPosition.HasValue ? Vector3.Distance(current, _handedOverPosition.Value) : 0f,
-                _model.KeepsOriginalOn);
-            if (movedHere) {
-                Logger.Info($"  Entity ({Id}, {Type}) was moved here while the replica stood in for it; it stays " +
-                            "where this client's machines put it");
-                releasedHere = true;
-            }
+        if (Object.Host != null && !releasedHere && _movedWhileFollowed) {
+            Logger.Info($"  Entity ({Id}, {Type}) was moved here while the replica stood in for it; it stays " +
+                        "where this client's machines put it");
+            releasedHere = true;
         }
 
         if (UsesParentSpace) {
@@ -340,7 +400,7 @@ internal partial class Entity {
         var clientActive = HandoverActivity.OriginalActive(_bodyState?.Shown, _bodyState?.Alive, Object.Client.activeSelf,
             clientHealth != null && clientHealth.GetIsDead());
         Object.Client.SetActive(false);
-        Object.Host.SetActive(clientActive);
+        MachineKeepingSwitch.SetActive(Object.Host, clientActive);
 
         Logger.Debug($"  Set Active of host object to: {clientActive}, disabling client object");
     }
@@ -360,17 +420,18 @@ internal partial class Entity {
         var rigidbody = Object.Host.GetComponent<Rigidbody2D>();
         if (rigidbody != null) {
             // A body released here moved with its carrier on the previous host, not by its own motion.
+            var now = UnityEngine.Time.time;
+            var why = UsesParentSpace ? "placed inside its parent"
+                : rigidbody.bodyType != RigidbodyType2D.Dynamic ? $"{rigidbody.bodyType} body"
+                : _releasedHere ? "released here by its carrier"
+                : _receivedVelocity.Why(now);
             var (x, y) = UsesParentSpace || rigidbody.bodyType != RigidbodyType2D.Dynamic || _releasedHere
                 ? (0f, 0f)
-                : _receivedVelocity.At(UnityEngine.Time.time);
+                : _receivedVelocity.At(now);
             rigidbody.velocity = new UnityEngine.Vector2(x, y);
+            Logger.Info($"  Entity ({Id}, {Type}) starts at velocity {rigidbody.velocity} ({why}), gravity {rigidbody.gravityScale}");
         }
         _receivedVelocity.Clear();
-
-        // The kinematic component's own report is now part of the body state.
-        if (_components.TryGetValue(EntityComponentType.Kinematic, out var component)) {
-            (component as KinematicComponent)?.TakenOver();
-        }
     }
 
     /// <summary>
@@ -383,6 +444,8 @@ internal partial class Entity {
         _hasReceivedPosition = false;
 
         SwitchRole(host: true);
+        EndReplicaActions("this client took the entity over");
+        _reportsFirstHostFrame = true;
 
         foreach (var component in _components.Values) {
             component.IsControlled = false;
@@ -390,20 +453,25 @@ internal partial class Entity {
     }
 
     /// <summary>
-    /// Shows on the original the clip the replica was showing.
+    /// Ends what the replica's machines still ran in their states. Those machines no longer hear of the host's
+    /// states, so nothing else would end them.
     /// </summary>
-    private void ResumeAnimation() {
-        if (_animator.Client != null) {
-            var currentClip = _animator.Client.CurrentClip;
-            if (currentClip != null) {
-                var clientAnimation = currentClip.name;
-                var wrapMode = currentClip.wrapMode;
-
-                Logger.Debug($"  Animator and current clip present, updating animation: {clientAnimation}, {wrapMode}");
-
-                LateUpdateAnimation(_animator.Host, clientAnimation, wrapMode);   
-            }
+    private void EndReplicaActions(string reason) {
+        foreach (var fsm in _fsms.Client) {
+            // A machine destroyed with its object still names the actions it started.
+            if (!ReferenceEquals(fsm, null)) EntityFsmActions.EndActionsOf(fsm.Fsm, $"{reason}, entity ({Id}, {Type})");
         }
+    }
+
+    /// <summary>
+    /// Draws the original as the replica was drawn: the sprite, its colours and the clip from the same point in it.
+    /// </summary>
+    /// <remarks>
+    /// Starting the clip over, or at its last frame, made every body that stays in view jump at each handover, such
+    /// as the Mantis Lords watching from their thrones.
+    /// </remarks>
+    private void ResumeAnimation() {
+        BodyLook.Of(Object.Client).ApplyTo(Object.Host, exact: true, allowAnimation: null);
     }
 
     /// <summary>
@@ -472,6 +540,35 @@ internal partial class Entity {
             EntityInitializer.InitializeFsm(fsm);
         } else {
             EntityInitializer.CheckPreProcessFsm(fsm);
+        }
+    }
+
+    /// <summary>
+    /// Enters the state with only the given actions. The state has all of its actions again as soon as the machine
+    /// enters any state after it, even within this frame, and in any case once the entry is done.
+    /// </summary>
+    private static void EnterWithActions(PlayMakerFSM fsm, FsmState state, FsmStateAction[] actions) {
+        var allActions = state.Actions;
+        var machine = fsm.Fsm;
+        var previousHook = machine.StateChanged;
+        var scope = new ReentryScope<FsmState>(state);
+
+        void GiveActionsBack() {
+            state.Actions = allActions;
+            machine.StateChanged = previousHook;
+        }
+
+        machine.StateChanged = entered => {
+            scope.Entered(entered);
+            if (scope.Ended) GiveActionsBack();
+            previousHook?.Invoke(entered);
+        };
+
+        state.Actions = actions;
+        try {
+            fsm.SetState(state.Name);
+        } finally {
+            GiveActionsBack();
         }
     }
 
@@ -552,9 +649,7 @@ internal partial class Entity {
             }
         }
 
-        state.Actions = runActions;
-        fsm.SetState(stateName);
-        state.Actions = allActions;
+        EnterWithActions(fsm, state, runActions);
 
         // The state goes on where the previous host left it, so its waits keep the time they already counted.
         var elapsed = stateName == snapshot.CurrentState && snapshot.EnteredAt >= 0f
@@ -562,7 +657,7 @@ internal partial class Entity {
             : 0f;
         if (elapsed > 0f) {
             var moved = HandoverTimers.Advance(state, elapsed, ReentryRegistry.CountsTime);
-            if (moved > 0) Logger.Info($"  Entity ({Id}, {Type}) '{stateName}' had run {elapsed:0.00} s; {moved} wait(s) moved on by it");
+            Logger.Info($"  Entity ({Id}, {Type}) '{stateName}' had run {elapsed:0.00} s; {moved} wait(s) moved on by it");
         }
 
         // The clip the previous host last showed goes on at the frame the time in the state reached, so an attack goes
@@ -595,6 +690,9 @@ internal partial class Entity {
         // Resuming a machine does not replay what earlier states switched on, such as Gruz Mother's Hero Damager,
         // so the children are set as the previous host had them before the new host simulates a frame.
         _handoverBodyState.ApplyChildrenTo(Object.Host, $"({Id}, {Type})");
+        // The children are drawn as on the replica, which followed the previous host, or as this client left them
+        // when it handed the body over; the body's own animation was set with the machines.
+        BodyLooks.Of(Object.Client).ApplyChildrenTo(Object.Host, exact: true);
 
         // Initialising and resuming the machines can run actions that place the body, such as a spawn that moves
         // the enemy to where it hides before entering, so the position chosen above is placed once more.
@@ -606,6 +704,13 @@ internal partial class Entity {
 
         if (_components.TryGetValue(EntityComponentType.Health, out var health)) {
             ((HealthManagerComponent)health).RestoreHealth();
+        }
+
+        // Entering the states again can set the motion itself, so what the body goes on with is logged after them.
+        var rigidbody = Object.Host.GetComponent<Rigidbody2D>();
+        if (rigidbody != null) {
+            Logger.Info($"  Entity ({Id}, {Type}) goes on at {(UnityEngine.Vector2) Object.Host.transform.position}, " +
+                        $"velocity {rigidbody.velocity}, gravity {rigidbody.gravityScale}, {rigidbody.bodyType}");
         }
     }
 

@@ -21,6 +21,16 @@ internal static class HandoverActivity {
     }
 
     /// <summary>
+    /// Whether the replica is drawn: every player sees what the scene host shows. Being inside another entity does not
+    /// hide it, since what holds a body cannot be told apart from what only groups it: a False Knight's floor pieces,
+    /// held by the machine that cracks and breaks them, vanished with their colliders on every player that was not the
+    /// scene host, and the knights standing on that floor fell through it.
+    /// </summary>
+    /// <param name="shown">Whether the scene host shows the original.</param>
+    /// <param name="alive">Whether the original is alive on the scene host.</param>
+    public static bool ReplicaShown(bool shown, bool alive) => shown && alive;
+
+    /// <summary>
     /// Whether a body stays inside its carrier after the handover. The carrier, such as an arena's summoner, runs on
     /// every player, and its release does not go back: a body this client's carrier already released stays free,
     /// even when the previous host still had it inside.

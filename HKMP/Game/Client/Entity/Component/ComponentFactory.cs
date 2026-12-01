@@ -24,17 +24,9 @@ internal static class ComponentFactory {
         ushort entityId,
         HostClientPair<GameObject> objects
     ) {
-        Rigidbody2D rigidBody;
-        
         switch (type) {
             case EntityComponentType.Rotation:
                 return new RotationComponent(netClient, entityId, objects);
-            case EntityComponentType.Velocity:
-                rigidBody = objects.Host.GetComponent<Rigidbody2D>();
-                return new VelocityComponent(netClient, entityId, objects, rigidBody);
-            case EntityComponentType.GravityScale:
-                rigidBody = objects.Host.GetComponent<Rigidbody2D>();
-                return new GravityScaleComponent(netClient, entityId, objects, rigidBody);
             case EntityComponentType.ZPosition:
                 return new ZPositionComponent(netClient, entityId, objects);
             case EntityComponentType.EnemySpawner:

@@ -86,9 +86,16 @@ public class ReentryRulesTests {
         Assert.Null(anchors.StateToEnter("WatcherKnight", "Black Knight", null));
     }
 
+    // Hornet's needle slows down until the speed it measures every frame drops, and a new scene host never measured
+    // it again, so the needle never came back and Hornet waited for it for good.
+    [Fact]
+    public void The_shipped_table_measures_again_the_speed_a_state_waits_on() {
+        Assert.Equal(nameof(ReentryCategory.Read), (string) ShippedTable()["actions"]["GetSpeed2d"]);
+    }
+
     [Fact]
     public void The_shipped_table_names_a_known_category_for_every_action_and_anchors_unsafe_states_only() {
-        var file = JObject.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Production", "reentry-registry.json")));
+        var file = ShippedTable();
         var actions = ((JObject) file["actions"]).Properties().ToList();
         Assert.True(actions.Count > 200);
         foreach (var action in actions) {
@@ -101,4 +108,7 @@ public class ReentryRulesTests {
             Assert.NotEqual((string) anchor["state"], (string) anchor["anchor"]);
         }
     }
+
+    private static JObject ShippedTable() =>
+        JObject.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Production", "reentry-registry.json")));
 }

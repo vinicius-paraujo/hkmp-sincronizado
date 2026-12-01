@@ -996,6 +996,19 @@ internal abstract class ServerManager : IServerManager {
             entityData.Position = entityUpdate.Position;
         }
 
+        if (entityUpdate.UpdateTypes.Contains(EntityUpdateType.Velocity)) {
+            SendDataInSameScene(
+                id,
+                playerData.CurrentScene,
+                otherId => {
+                    _netServer.GetUpdateManagerForClient(otherId)?.UpdateEntityVelocity(
+                        entityUpdate.Id,
+                        entityUpdate.Velocity
+                    );
+                }
+            );
+        }
+
         if (entityUpdate.UpdateTypes.Contains(EntityUpdateType.Scale)) {
             SendDataInSameScene(
                 id,

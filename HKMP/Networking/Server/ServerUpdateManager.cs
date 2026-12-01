@@ -406,6 +406,20 @@ internal class ServerUpdateManager : UdpUpdateManager<ClientUpdatePacket, Client
             entityUpdate.Position = position;
         }
     }
+
+    /// <summary>
+    /// Update the velocity of an entity's body in the current packet.
+    /// </summary>
+    /// <param name="entityId">The ID of the entity.</param>
+    /// <param name="velocity">The velocity of the entity's body.</param>
+    public void UpdateEntityVelocity(ushort entityId, Vector2 velocity) {
+        lock (Lock) {
+            var entityUpdate = FindOrCreateEntityUpdate<EntityUpdate>(entityId);
+
+            entityUpdate.UpdateTypes.Add(EntityUpdateType.Velocity);
+            entityUpdate.Velocity = velocity;
+        }
+    }
         
     /// <summary>
     /// Update an entity's scale in the packet.

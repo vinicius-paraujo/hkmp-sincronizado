@@ -39,7 +39,7 @@ internal partial class Entity {
 
         _receivedPosition = unityPos;
         _hasReceivedPosition = true;
-        _receivedVelocity.Received(position.X, position.Y, UnityEngine.Time.time);
+        _receivedVelocity.Moved(UnityEngine.Time.time);
 
         var positionInterpolation = Object.Client.GetComponent<PositionInterpolation>();
         if (positionInterpolation == null) {
@@ -48,6 +48,13 @@ internal partial class Entity {
 
         positionInterpolation.SetNewPosition(unityPos);
     }
+
+    /// <summary>
+    /// Records the velocity of the body on the scene host, which this client's original starts with if it takes over.
+    /// </summary>
+    /// <param name="velocity">The velocity of the body on the scene host.</param>
+    public void UpdateVelocity(Vector2 velocity) =>
+        _receivedVelocity.Reported(velocity.X, velocity.Y, UnityEngine.Time.time);
 
     /// <summary>
     /// Updates the scale of the client entity.
@@ -200,17 +207,18 @@ internal partial class Entity {
         if (collider != null) collider.enabled = state.Collider;
         var renderer = Object.Client.GetComponent<MeshRenderer>();
         if (renderer != null) renderer.enabled = state.Renderer;
+        // The host announces invincibility only when it changes, so a replica that missed it catches up here.
+        var health = Object.Client.GetComponent<HealthManager>();
+        if (health != null) health.IsInvincible = state.Invincible;
 
-        var animator = _animator.Client;
-        if (state.Visible && animator != null && state.Clip.Length > 0
-            && (animator.CurrentClip == null || animator.CurrentClip.name != state.Clip)) {
-            var clip = animator.GetClipByName(state.Clip);
-            if (clip != null) {
-                _allowClientAnimation = true;
-                animator.Play(clip);
-                _allowClientAnimation = false;
-            }
-        }
+        // The replica is drawn as the host draws the original, its children included, and a clip the host is
+        // already partway through starts there instead of from its first frame.
+        if (state.Visible) state.Looks?.ApplyTo(Object.Client, exact: false, AllowClientAnimation);
+    }
+
+    /// <summary>Lets the replica's own animator play once, for a clip this client sets on purpose.</summary>
+    private void AllowClientAnimation(tk2dSpriteAnimator animator) {
+        if (animator == _animator.Client) _allowClientAnimation = true;
     }
 
     /// <summary>
