@@ -4,6 +4,7 @@ using UnityEngine.SceneManagement;
 using Xunit;
 
 namespace Sincroniza.Barrier.Tests {
+    [Collection("Registry")]
     public class BodyChildrenTests {
         [Fact]
         public void A_hitbox_switched_on_by_an_earlier_state_is_switched_on_again() {

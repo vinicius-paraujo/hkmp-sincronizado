@@ -59,8 +59,12 @@ internal static class EntityRegistry {
         var longestBaseName = 0;
         foundEntry = null;
 
+        // Unity builds a new string on every read of an object's name, and the scene host asks this of every part of
+        // every body it publishes each frame; read once, a room whose body holds hundreds of parts no longer slows
+        // the game down.
+        var name = gameObject.name;
         foreach (var entry in entries) {
-            if (!gameObject.name.Contains(entry.BaseObjectName)) {
+            if (!name.Contains(entry.BaseObjectName)) {
                 continue;
             }
 

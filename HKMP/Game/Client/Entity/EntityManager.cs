@@ -540,6 +540,7 @@ internal class EntityManager {
         Logger.Info("Scene changed, clearing registered entities");
             
         ClearEntities();
+        RegisteredEntities.ForgetRoom();
 
         if (!_netClient.IsConnected) {
             return;

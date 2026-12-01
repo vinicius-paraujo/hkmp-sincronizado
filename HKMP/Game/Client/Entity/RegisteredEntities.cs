@@ -16,6 +16,30 @@ namespace Hkmp.Game.Client.Entity;
 internal static class RegisteredEntities {
     private static readonly HashSet<GameObject> Objects = new HashSet<GameObject>();
 
+    /// <summary>
+    /// Whether each object asked about matched an entry of the registry, with the name and parent it had then.
+    /// </summary>
+    /// <remarks>
+    /// The scene host asks this of every part of every body it publishes, each frame, and matching one object
+    /// compares its name with every entry of the registry: a body of a few hundred parts, such as the infection
+    /// spread over the Forgotten Crossroads, took most of a frame. A match depends on the object's name and parent,
+    /// so it is looked up again when either changes.
+    /// </remarks>
+    private static readonly Dictionary<GameObject, RegistryMatch> RegistryMatches =
+        new Dictionary<GameObject, RegistryMatch>();
+
+    private readonly struct RegistryMatch {
+        public readonly string Name;
+        public readonly Transform Parent;
+        public readonly bool Matches;
+
+        public RegistryMatch(string name, Transform parent, bool matches) {
+            Name = name;
+            Parent = parent;
+            Matches = matches;
+        }
+    }
+
     public static void Add(GameObject gameObject) {
         if (gameObject != null) {
             Objects.Add(gameObject);
@@ -33,5 +57,20 @@ internal static class RegisteredEntities {
     /// spawned from a pool is before its registration completes.
     /// </summary>
     public static bool IsEntity(GameObject gameObject) =>
-        gameObject != null && (Objects.Contains(gameObject) || EntityRegistry.TryGetEntry(gameObject, out _));
+        gameObject != null && (Objects.Contains(gameObject) || MatchesRegistry(gameObject));
+
+    /// <summary>Forgets what was matched in the room left behind, whose objects are gone.</summary>
+    public static void ForgetRoom() => RegistryMatches.Clear();
+
+    private static bool MatchesRegistry(GameObject gameObject) {
+        var name = gameObject.name;
+        var parent = gameObject.transform.parent;
+        if (RegistryMatches.TryGetValue(gameObject, out var known) && known.Name == name && known.Parent == parent) {
+            return known.Matches;
+        }
+
+        var matches = EntityRegistry.TryGetEntry(gameObject, out _);
+        RegistryMatches[gameObject] = new RegistryMatch(name, parent, matches);
+        return matches;
+    }
 }
