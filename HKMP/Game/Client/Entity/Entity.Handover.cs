@@ -706,6 +706,9 @@ internal partial class Entity {
             ((HealthManagerComponent)health).RestoreHealth();
         }
 
+        // Once the body is placed: a walker heads as the pose it was handed over in says.
+        StartedRoutines.Resume(Object.Host, $"({Id}, {Type})");
+
         // Entering the states again can set the motion itself, so what the body goes on with is logged after them.
         var rigidbody = Object.Host.GetComponent<Rigidbody2D>();
         if (rigidbody != null) {
