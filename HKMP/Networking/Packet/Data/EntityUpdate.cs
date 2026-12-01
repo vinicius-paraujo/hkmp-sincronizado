@@ -489,6 +489,8 @@ internal class ReliableEntityUpdate : BaseEntityUpdate {
             packet.Write(length);
             for (var i = 0; i < length; i++) {
                 GenericData[i].WriteData(packet);
+                // The type and the length take two bytes each
+                WrittenSizeSink.Add($"Data:{GenericData[i].Type}", 4 + GenericData[i].Packet.Length);
             }
         }
 

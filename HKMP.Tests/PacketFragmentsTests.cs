@@ -107,4 +107,32 @@ public class PacketFragmentsTests {
             }
         }
     }
+
+    [Fact]
+    public void StatisticsCountEveryDatagramAndWhatBecameOfEachSplitPacket() {
+        var receiver = Receiver();
+        var whole = PacketFragments.Split(Data(3000), 1, Mtu);
+        var incomplete = PacketFragments.Split(Data(3000), 2, Mtu);
+
+        whole.ForEach(fragment => receiver.Receive(fragment));
+        receiver.Receive(incomplete[0]);
+        _now += 1500;
+        receiver.Receive(new byte[] { 3, 0, 1, 2, 3 });
+        receiver.Receive(PacketFragments.Split(Data(3000), 3, Mtu)[0]);
+
+        Assert.Equal(whole.Count + 3, receiver.Statistics.DatagramsReceived);
+        Assert.Equal(1, receiver.Statistics.FragmentedPacketsReassembled);
+        Assert.Equal(1, receiver.Statistics.FragmentedPacketsExpired);
+    }
+
+    [Fact]
+    public void StatisticsCountIncompletePacketsDroppedToMakeRoom() {
+        var receiver = Receiver();
+
+        for (ushort id = 1; id <= 17; id++) {
+            receiver.Receive(PacketFragments.Split(Data(3000), id, Mtu)[0]);
+        }
+
+        Assert.Equal(1, receiver.Statistics.FragmentedPacketsEvicted);
+    }
 }

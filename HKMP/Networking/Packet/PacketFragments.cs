@@ -35,6 +35,11 @@ internal sealed class PacketFragments {
     private readonly Dictionary<ushort, Pending> _pending = new();
     private readonly Func<long> _clock;
 
+    /// <summary>
+    /// Counts every received datagram and what happened to the split packets.
+    /// </summary>
+    public NetworkStatistics Statistics { get; } = new();
+
     public PacketFragments() : this(StopwatchMillis) {
     }
 
@@ -80,6 +85,7 @@ internal sealed class PacketFragments {
     /// <param name="datagram">The received bytes.</param>
     /// <returns>Bytes that can be read as packets, or null while the packet is incomplete or was invalid.</returns>
     public byte[] Receive(byte[] datagram) {
+        Statistics.CountDatagramReceived(datagram.Length);
         if (datagram.Length < 2 || BitConverter.ToUInt16(datagram, 0) != Marker) {
             return datagram;
         }
@@ -89,9 +95,12 @@ internal sealed class PacketFragments {
         }
 
         var now = _clock();
-        foreach (var key in _pending.Where(pair => now - pair.Value.Started > ExpiryMillis).Select(pair => pair.Key).ToList()) {
+        var expired = _pending.Where(pair => now - pair.Value.Started > ExpiryMillis).Select(pair => pair.Key).ToList();
+        foreach (var key in expired) {
             _pending.Remove(key);
         }
+
+        Statistics.CountFragmentedPacketsExpired(expired.Count);
 
         var packetId = BitConverter.ToUInt16(datagram, 2);
         var index = datagram[4];
@@ -103,6 +112,7 @@ internal sealed class PacketFragments {
         if (!_pending.TryGetValue(packetId, out var pending) || pending.Parts.Length != count) {
             if (_pending.Count >= MaxPending) {
                 _pending.Remove(_pending.OrderBy(pair => pair.Value.Started).First().Key);
+                Statistics.CountFragmentedPacketEvicted();
             }
 
             pending = new Pending { Parts = new byte[count][], Started = now };
@@ -117,6 +127,7 @@ internal sealed class PacketFragments {
         }
 
         _pending.Remove(packetId);
+        Statistics.CountFragmentedPacketReassembled();
         return pending.Parts.SelectMany(existing => existing).ToArray();
     }
 

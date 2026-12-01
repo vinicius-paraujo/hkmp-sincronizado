@@ -48,6 +48,17 @@ internal abstract class BasePacket<TPacketId> where TPacketId : Enum {
     public bool ContainsReliableData { get; protected set; }
 
     /// <summary>
+    /// The bytes each kind of data took when this packet was created, for network statistics. Keys are the data
+    /// IDs, prefixed by the addon ID for addon data and by "resend/" for data sent again after a loss.
+    /// </summary>
+    public Dictionary<string, int> WrittenSizes { get; } = new();
+
+    /// <summary>
+    /// The prefix of the <see cref="WrittenSizes"/> keys for the data being written now.
+    /// </summary>
+    protected string WrittenSizePrefix = "";
+
+    /// <summary>
     /// Construct the update packet with the given raw packet instance to read from.
     /// </summary>
     protected BasePacket() {
@@ -147,7 +158,17 @@ internal abstract class BasePacket<TPacketId> where TPacketId : Enum {
             var key = keyEnumerator.Current;
 
             if (key != null && packetData.TryGetValue(key, out var iPacketData)) {
-                iPacketData.WriteData(packet);
+                var lengthBefore = packet.Length;
+                var kind = WrittenSizePrefix + key;
+                WrittenSizeSink.Begin(WrittenSizes, kind);
+                try {
+                    iPacketData.WriteData(packet);
+                } finally {
+                    WrittenSizeSink.End();
+                }
+
+                WrittenSizes.TryGetValue(kind, out var written);
+                WrittenSizes[kind] = written + packet.Length - lengthBefore;
 
                 if (iPacketData.IsReliable) {
                     containsReliableData = true;
@@ -194,6 +215,8 @@ internal abstract class BasePacket<TPacketId> where TPacketId : Enum {
             // Create a new packet to try and write addon packet data into
             var addonPacket = new Packet();
             bool addonContainsReliable;
+            var outerPrefix = WrittenSizePrefix;
+            WrittenSizePrefix = $"{outerPrefix}addon{addonId}/";
             try {
                 addonContainsReliable = WriteAddonPacketData(
                     addonPacket,
@@ -207,6 +230,8 @@ internal abstract class BasePacket<TPacketId> where TPacketId : Enum {
                 // final packet
                 addonPacketDataCount--;
                 continue;
+            } finally {
+                WrittenSizePrefix = outerPrefix;
             }
 
             // Prepend the length of the addon packet data to the addon packet

@@ -127,6 +127,9 @@ internal abstract class UpdatePacket<TPacketId> : BasePacket<TPacketId> where TP
 
         packet.Write(resendLength);
 
+        // Data sent again after a loss is counted apart from what this packet produced itself
+        WrittenSizePrefix = "resend/";
+
         // Add each entry of lost data to resend to the packet
         foreach (var seqPacketDataPair in ResendPacketData) {
             var seq = seqPacketDataPair.Key;
@@ -174,6 +177,8 @@ internal abstract class UpdatePacket<TPacketId> : BasePacket<TPacketId> where TP
             ContainsReliableData = true;
         }
         
+        WrittenSizePrefix = "";
+
         packet.WriteLength();
     }
 
@@ -378,7 +383,9 @@ internal abstract class UpdatePacket<TPacketId> : BasePacket<TPacketId> where TP
     /// </summary>
     /// <param name="receivedSequenceNumbers">A queue containing sequence numbers that were already
     /// received.</param>
-    public void DropDuplicateResendData(Queue<ushort> receivedSequenceNumbers) {
+    /// <returns>The number of resent entries that were dropped.</returns>
+    public int DropDuplicateResendData(Queue<ushort> receivedSequenceNumbers) {
+        var dropped = 0;
         // For each key in the resend dictionary, we check whether it is contained in the
         // queue of sequence numbers that we already received. If so, we remove it from the dictionary
         // because it is duplicate data that we already handled
@@ -386,6 +393,7 @@ internal abstract class UpdatePacket<TPacketId> : BasePacket<TPacketId> where TP
             if (receivedSequenceNumbers.Contains(resendSequence)) {
                 // Logger.Info("Dropping resent data due to duplication");
                 ResendPacketData.Remove(resendSequence);
+                dropped++;
             }
         }
 
@@ -394,7 +402,10 @@ internal abstract class UpdatePacket<TPacketId> : BasePacket<TPacketId> where TP
             if (receivedSequenceNumbers.Contains(resendSequence)) {
                 // Logger.Info("Dropping resent data due to duplication");
                 ResendAddonPacketData.Remove(resendSequence);
+                dropped++;
             }
         }
+
+        return dropped;
     }
 }

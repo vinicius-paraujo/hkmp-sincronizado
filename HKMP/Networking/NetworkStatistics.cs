@@ -1,0 +1,142 @@
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Threading;
+
+namespace Hkmp.Networking;
+
+/// <summary>
+/// Running totals of what one side of a connection sends and receives. The counters only observe: nothing in the
+/// networking reads them to decide what to send, so counting can never change how the connection behaves.
+/// Totals only grow; whoever samples them takes differences between two readings.
+/// Byte counts are the packet bytes handed to DTLS, without its encryption overhead or the UDP and IP headers.
+/// </summary>
+internal sealed class NetworkStatistics {
+    private long _bytesSent;
+    private long _datagramsSent;
+    private long _packetsSent;
+    private long _fragmentedPacketsSent;
+    private long _fragmentsSent;
+
+    private long _bytesReceived;
+    private long _datagramsReceived;
+    private long _packetsReceived;
+    private long _duplicatePackets;
+    private long _latePackets;
+
+    private long _packetsLost;
+    private long _reliablePacketsLost;
+    private long _lostPacketsConfirmedLate;
+    private long _resentData;
+    private long _resentDataDropped;
+
+    private long _fragmentedPacketsReassembled;
+    private long _fragmentedPacketsExpired;
+    private long _fragmentedPacketsEvicted;
+
+    private readonly ConcurrentDictionary<string, long> _sentBytesByKind = new();
+
+    /// <summary>Bytes of the datagrams handed to DTLS, fragments included.</summary>
+    public long BytesSent => Interlocked.Read(ref _bytesSent);
+
+    /// <summary>Datagrams handed to DTLS: one per whole packet and one per fragment.</summary>
+    public long DatagramsSent => Interlocked.Read(ref _datagramsSent);
+
+    /// <summary>Update packets sent, each counted once however many fragments it took.</summary>
+    public long PacketsSent => Interlocked.Read(ref _packetsSent);
+
+    /// <summary>Update packets that were too large for one datagram.</summary>
+    public long FragmentedPacketsSent => Interlocked.Read(ref _fragmentedPacketsSent);
+
+    /// <summary>Datagrams that carried a fragment.</summary>
+    public long FragmentsSent => Interlocked.Read(ref _fragmentsSent);
+
+    /// <summary>Bytes of the datagrams that DTLS delivered, fragments included.</summary>
+    public long BytesReceived => Interlocked.Read(ref _bytesReceived);
+
+    /// <summary>Datagrams that DTLS delivered.</summary>
+    public long DatagramsReceived => Interlocked.Read(ref _datagramsReceived);
+
+    /// <summary>Update packets read, after any fragments were put back together.</summary>
+    public long PacketsReceived => Interlocked.Read(ref _packetsReceived);
+
+    /// <summary>Update packets whose sequence number had already arrived.</summary>
+    public long DuplicatePackets => Interlocked.Read(ref _duplicatePackets);
+
+    /// <summary>Update packets that arrived after a packet with a higher sequence number.</summary>
+    public long LatePackets => Interlocked.Read(ref _latePackets);
+
+    /// <summary>Sent update packets that were not confirmed within the expected round trip.</summary>
+    public long PacketsLost => Interlocked.Read(ref _packetsLost);
+
+    /// <summary>Lost update packets that carried reliable data, which is then sent again.</summary>
+    public long ReliablePacketsLost => Interlocked.Read(ref _reliablePacketsLost);
+
+    /// <summary>Packets counted as lost whose confirmation came later: they were slow, not lost.</summary>
+    public long LostPacketsConfirmedLate => Interlocked.Read(ref _lostPacketsConfirmedLate);
+
+    /// <summary>Times the reliable data of a lost packet was written into an outgoing packet again.</summary>
+    public long ResentData => Interlocked.Read(ref _resentData);
+
+    /// <summary>Received resends of data that had already arrived, which are dropped unread.</summary>
+    public long ResentDataDropped => Interlocked.Read(ref _resentDataDropped);
+
+    /// <summary>Packets that arrived as fragments and were put back together.</summary>
+    public long FragmentedPacketsReassembled => Interlocked.Read(ref _fragmentedPacketsReassembled);
+
+    /// <summary>Packets dropped because a fragment did not arrive in time.</summary>
+    public long FragmentedPacketsExpired => Interlocked.Read(ref _fragmentedPacketsExpired);
+
+    /// <summary>Incomplete packets dropped to make room while too many were waiting for fragments.</summary>
+    public long FragmentedPacketsEvicted => Interlocked.Read(ref _fragmentedPacketsEvicted);
+
+    /// <summary>
+    /// Bytes sent per kind of data, keyed by the data's ID; addon data is keyed by the addon ID and the addon's own
+    /// packet ID. What the keys do not cover is the packet's own framing: headers, ID flags and acknowledgements.
+    /// </summary>
+    public IReadOnlyDictionary<string, long> SentBytesByKind => new Dictionary<string, long>(_sentBytesByKind);
+
+    public void CountPacketSent(IReadOnlyDictionary<string, int> bytesByKind) {
+        Interlocked.Increment(ref _packetsSent);
+        foreach (var pair in bytesByKind) {
+            _sentBytesByKind.AddOrUpdate(pair.Key, pair.Value, (_, total) => total + pair.Value);
+        }
+    }
+
+    public void CountDatagramSent(int bytes) {
+        Interlocked.Increment(ref _datagramsSent);
+        Interlocked.Add(ref _bytesSent, bytes);
+    }
+
+    public void CountFragmentedPacketSent(int fragments) {
+        Interlocked.Increment(ref _fragmentedPacketsSent);
+        Interlocked.Add(ref _fragmentsSent, fragments);
+    }
+
+    public void CountDatagramReceived(int bytes) {
+        Interlocked.Increment(ref _datagramsReceived);
+        Interlocked.Add(ref _bytesReceived, bytes);
+    }
+
+    public void CountPacketReceived(bool duplicate, bool late) {
+        Interlocked.Increment(ref _packetsReceived);
+        if (duplicate) Interlocked.Increment(ref _duplicatePackets);
+        if (late) Interlocked.Increment(ref _latePackets);
+    }
+
+    public void CountPacketLost(bool reliable) {
+        Interlocked.Increment(ref _packetsLost);
+        if (reliable) Interlocked.Increment(ref _reliablePacketsLost);
+    }
+
+    public void CountLostPacketConfirmed() => Interlocked.Increment(ref _lostPacketsConfirmedLate);
+
+    public void CountResentData() => Interlocked.Increment(ref _resentData);
+
+    public void CountResentDataDropped(int count) => Interlocked.Add(ref _resentDataDropped, count);
+
+    public void CountFragmentedPacketReassembled() => Interlocked.Increment(ref _fragmentedPacketsReassembled);
+
+    public void CountFragmentedPacketsExpired(int count) => Interlocked.Add(ref _fragmentedPacketsExpired, count);
+
+    public void CountFragmentedPacketEvicted() => Interlocked.Increment(ref _fragmentedPacketsEvicted);
+}

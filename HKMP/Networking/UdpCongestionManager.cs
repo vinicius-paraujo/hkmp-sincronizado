@@ -201,6 +201,9 @@ internal class UdpCongestionManager<TOutgoing, TPacketId>
 
         _sentQueue.TryRemove(sequence, out _);
         _udpUpdateManager.OnPacketConfirmed(sentPacket.Packet);
+        if (sentPacket.Lost) {
+            _udpUpdateManager.Statistics.CountLostPacketConfirmed();
+        }
 
         var stopwatch = sentPacket.Stopwatch;
 
@@ -315,6 +318,7 @@ internal class UdpCongestionManager<TOutgoing, TPacketId>
             // round trip time, we resend the reliable data
             if (!sentPacket.Lost && sentPacket.Stopwatch.ElapsedMilliseconds > MaximumExpectedRtt) {
                 sentPacket.Lost = true;
+                _udpUpdateManager.Statistics.CountPacketLost(sentPacket.Packet.ContainsReliableData);
 
                 // Check if this packet contained information that needed to be reliable
                 // and if so, resend the data by adding it to the current packet

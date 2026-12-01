@@ -56,6 +56,11 @@ internal abstract class UdpUpdateManager<TOutgoing, TPacketId> : UdpUpdateManage
     private readonly PendingResends<TOutgoing> _pendingResends = new();
 
     /// <summary>
+    /// What this side sent and received on the channel, for measuring it.
+    /// </summary>
+    public NetworkStatistics Statistics { get; } = new();
+
+    /// <summary>
     /// The UDP congestion manager instance.
     /// </summary>
     private readonly UdpCongestionManager<TOutgoing, TPacketId> _udpCongestionManager;
@@ -346,6 +351,12 @@ internal abstract class UdpUpdateManager<TOutgoing, TPacketId> : UdpUpdateManage
         where TOtherPacketId : Enum {
         _udpCongestionManager.OnReceivePackets<TIncoming, TOtherPacketId>(packet);
 
+        var duplicate = _receivedQueue.GetCopy().Contains(packet.Sequence);
+        Statistics.CountPacketReceived(
+            duplicate,
+            !duplicate && _remoteKnown && !IsSequenceGreaterThan(packet.Sequence, _remoteSequence)
+        );
+
         if (delivered) {
             Acknowledge<TIncoming, TOtherPacketId>(packet);
         }
@@ -382,7 +393,7 @@ internal abstract class UdpUpdateManager<TOutgoing, TPacketId> : UdpUpdateManage
             handled.Enqueue(resentSequence);
         }
 
-        packet.DropDuplicateResendData(handled);
+        Statistics.CountResentDataDropped(packet.DropDuplicateResendData(handled));
 
         // Lost data can arrive more than once, so what gets through now must count as handled too
         foreach (var resentSequence in packet.ResentSequences) {
@@ -421,7 +432,14 @@ internal abstract class UdpUpdateManager<TOutgoing, TPacketId> : UdpUpdateManage
                 System.Diagnostics.Stopwatch.GetTimestamp() * 1000 / System.Diagnostics.Stopwatch.Frequency,
                 ResendRetryMillis,
                 ResendBudget,
-                lostPacket => CurrentUpdatePacket.SetLostReliableData(lostPacket)
+                lostPacket => {
+                    var resent = CurrentUpdatePacket.SetLostReliableData(lostPacket);
+                    if (resent) {
+                        Statistics.CountResentData();
+                    }
+
+                    return resent;
+                }
             );
 
             CurrentUpdatePacket.Sequence = _localSequence;
@@ -451,6 +469,7 @@ internal abstract class UdpUpdateManager<TOutgoing, TPacketId> : UdpUpdateManage
         }
 
         updatePacket.SentLength = packet.Length;
+        Statistics.CountPacketSent(updatePacket.WrittenSizes);
         _udpCongestionManager.OnSendPacket(_localSequence, updatePacket);
 
         // Increase (and potentially wrap) the current local sequence number
@@ -458,7 +477,9 @@ internal abstract class UdpUpdateManager<TOutgoing, TPacketId> : UdpUpdateManage
 
         // A packet over the (usual) MTU is sent as fragments that the receiver can put back together on its own
         if (packet.Length > PacketMtu) {
-            foreach (var fragment in PacketFragments.Split(packet.ToArray(), _fragmentedPacketId++, PacketMtu)) {
+            var fragments = PacketFragments.Split(packet.ToArray(), _fragmentedPacketId++, PacketMtu);
+            Statistics.CountFragmentedPacketSent(fragments.Count);
+            foreach (var fragment in fragments) {
                 SendPacket(new Packet.Packet(fragment));
             }
 
@@ -539,6 +560,9 @@ internal abstract class UdpUpdateManager<TOutgoing, TPacketId> : UdpUpdateManage
     /// <param name="packet">The raw packet instance.</param>
     private void SendPacket(Packet.Packet packet) {
         var buffer = packet.ToArray();
+        if (DtlsTransport != null) {
+            Statistics.CountDatagramSent(buffer.Length);
+        }
         
         DtlsTransport?.Send(buffer, 0, buffer.Length);
     }
