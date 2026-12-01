@@ -143,6 +143,8 @@ Re-entering a state means running its actions again, and some actions can't happ
 Other changes in the same area:
 
 - **Body state.** Visibility, life, collision, animation and damage now travel together in one `BodyState`, sent whole on every change and periodically. A lost message no longer leaves a replica half drawn.
+- **Drawn the same for everyone.** The body state also carries how the body and its own children are drawn: sprite, colours and the clip under way, with how far it got. A replica shows exactly what the scene host shows, also when it sits inside another entity, and a body taken back keeps its look, so a mask faded to clear doesn't come back dark.
+- **Velocity.** The scene host sends its body's velocity when it changes. A new host goes on moving as the body did, even in the first frames of a dash, which positions alone couldn't show.
 - **Two authority models.** A *followed* entity, such as an enemy, runs only on the scene host. A *local* entity, such as an arena or a controller, runs on every player, and a handover only gives it the host role. An arena that brings in a wave on this player keeps that wave where it put it.
 - **Placing the body.** The new host places the body where the previous host last reported it, or where the room placed it when nothing was ever sent. A replica can fall while a boss stands still during an intro.
 - **Initialization once.** An entity's initialization runs once across every change of scene host, and its scale and the references it found are kept.
