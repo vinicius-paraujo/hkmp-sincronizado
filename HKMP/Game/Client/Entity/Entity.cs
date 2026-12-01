@@ -220,6 +220,7 @@ internal partial class Entity {
             : Object.Host.transform.lossyScale;
 
         RememberDeclaredParents();
+        RememberLooseParts();
 
         RegisteredEntities.Add(Object.Host);
         RegisteredEntities.Add(Object.Client);
@@ -548,6 +549,7 @@ internal partial class Entity {
     /// </summary>
     [SuppressMessage("ReSharper", "CompareOfFloatsByEqualityOperator")]
     private void OnUpdate() {
+        SettleSelfDetachingParts();
         TrackLeftStart();
         WatchLocalDivergence();
         Sample();
@@ -712,6 +714,8 @@ internal partial class Entity {
             ReplicaOriginals.Remove(Object.Host);
             KeptOffEvents.Remove(Object.Host);
         }
+
+        ShowLooseParts();
     }
     /// <summary>
     /// Destroys the entity.
