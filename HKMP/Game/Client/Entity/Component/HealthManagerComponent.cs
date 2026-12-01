@@ -54,7 +54,20 @@ internal class HealthManagerComponent : EntityComponent {
         _lastInvincibleFromDirection = healthManager.Host.InvincibleFromDirection;
 
         On.HealthManager.Die += HealthManagerOnDie;
+        On.HealthManager.TakeDamage += HealthManagerOnTakeDamage;
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdate;
+    }
+
+    /// <summary>
+    /// A hit on a replica plays its local feedback, but the health it removes is not the host's: the host only
+    /// publishes health when it changes, so the replica would stay below the host until the next hit, and a handover
+    /// in between would hand the fight to it with that lower health. The replica therefore returns to the health the
+    /// host reported as soon as the hit is done.
+    /// </summary>
+    private void HealthManagerOnTakeDamage(On.HealthManager.orig_TakeDamage orig, HealthManager self, HitInstance hit) {
+        orig(self, hit);
+        if (self != _healthManager.Client || !_knownHealth.HasValue || _knownHealth.Value <= 0) return;
+        if (self.hp > 0) self.hp = _knownHealth.Value;
     }
 
     /// <summary>
@@ -319,6 +332,7 @@ internal class HealthManagerComponent : EntityComponent {
     /// <inheritdoc />
     public override void Destroy() {
         On.HealthManager.Die -= HealthManagerOnDie;
+        On.HealthManager.TakeDamage -= HealthManagerOnTakeDamage;
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdate;
     }
 }
