@@ -151,6 +151,10 @@ Other changes in the same area:
 - **Children.** Hornet's needle and its tink are child entities that change owners with her. A Spiny Husk corpse is its own entity, so its spines are the same for everyone.
 - **Boss scenes.** The objects of a boss scene loaded on top of the room are taken over at a handover too.
 - **Camera locks** are no longer synced. Each player runs the room's locks themselves, so a lock the room switches on by itself, as after the Soul Master's floor breaks, works for everyone.
+- **Loose parts.** Parts an enemy takes out of its body, such as a Mawlurk's cover or a Moss Charger's attack range, are shown once, alongside the original, and keep their machine's state when shown or hidden. Parts that leave the body as it starts go back where the room put them, also when the body starts in the middle of a fight.
+- **Walkers.** Tiktiks and crawlers begin walking only once, when they start. A new scene host begins the walk again, heading the way the body was handed over.
+- **Initialization.** An entity's initialization no longer sends events to other machines. Broken Vessel's corpse used to switch off the Parasite Balloons in its room for every player.
+- **Registry lookups.** An object is matched against the entity registry once, not every frame, so a room with hundreds of parts no longer slows the scene host down.
 - **Upstream:** an entity whose original had been destroyed threw an exception that stopped the handover, and the entities after it, often the boss, never got a host. Each entity is now handed over on its own.
 
 ### Shared world
