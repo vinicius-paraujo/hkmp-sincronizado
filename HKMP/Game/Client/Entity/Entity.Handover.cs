@@ -713,7 +713,8 @@ internal partial class Entity {
         var rigidbody = Object.Host.GetComponent<Rigidbody2D>();
         if (rigidbody != null) {
             Logger.Info($"  Entity ({Id}, {Type}) goes on at {(UnityEngine.Vector2) Object.Host.transform.position}, " +
-                        $"velocity {rigidbody.velocity}, gravity {rigidbody.gravityScale}, {rigidbody.bodyType}");
+                        $"velocity {rigidbody.velocity}, gravity {rigidbody.gravityScale}, {rigidbody.bodyType}, " +
+                        BodySwitches(Object.Host));
         }
     }
 

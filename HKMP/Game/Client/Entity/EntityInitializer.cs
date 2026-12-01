@@ -90,6 +90,11 @@ internal static class EntityInitializer {
                     continue;
                 }
 
+                if (MessagesOthers(action)) {
+                    Logger.Info($"  Initialization of '{fsm.gameObject.name}' does not send '{action.GetType().Name}' to others");
+                    continue;
+                }
+
                 if (!EntityFsmActions.SupportedActionTypes.Contains(action.GetType())) {
                     continue;
                 }
@@ -105,6 +110,21 @@ internal static class EntityInitializer {
             }
         }
     }
+
+    /// <summary>
+    /// Whether the action sends an event to machines other than its own.
+    /// </summary>
+    /// <remarks>
+    /// Initialization only sets up the machine's own references; a message to other machines is something its state
+    /// does in the game, at its own moment. The corpse of Broken Vessel, set up when another player takes the room
+    /// over, sent the events it sends on dying, and the Parasite Balloons already chasing in the room went back to
+    /// waiting hidden and without a collider on every player for the rest of the fight.
+    /// </remarks>
+    private static bool MessagesOthers(FsmStateAction action) => action switch {
+        SendEventByName send => send.eventTarget.target != FsmEventTarget.EventTarget.Self,
+        SendEventByNameV2 send => send.eventTarget.target != FsmEventTarget.EventTarget.Self,
+        _ => false
+    };
 
     /// <summary>
     /// Remove all types that should be removed from a client-side entity object.

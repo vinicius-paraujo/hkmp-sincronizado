@@ -57,6 +57,14 @@ internal partial class Entity {
         if (rigidbody == null) return;
 
         Logger.Info($"  Entity ({Id}, {Type}) first frame as host: at {(Vector2) Object.Host.transform.position}, " +
-                    $"velocity {rigidbody.velocity}, gravity {rigidbody.gravityScale}, {rigidbody.bodyType}");
+                    $"velocity {rigidbody.velocity}, gravity {rigidbody.gravityScale}, {rigidbody.bodyType}, {BodySwitches(Object.Host)}");
+    }
+
+    /// <summary>Whether the body's collider and renderer are on, for the log.</summary>
+    private static string BodySwitches(GameObject body) {
+        var collider = body.GetComponent<Collider2D>();
+        var renderer = body.GetComponent<MeshRenderer>();
+        return $"collider {(collider == null ? "none" : collider.enabled.ToString())}, " +
+               $"renderer {(renderer == null ? "none" : renderer.enabled.ToString())}";
     }
 }
