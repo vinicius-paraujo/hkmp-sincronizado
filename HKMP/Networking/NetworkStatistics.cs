@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
@@ -7,7 +8,9 @@ namespace Hkmp.Networking;
 /// <summary>
 /// Running totals of what one side of a connection sends and receives. The counters only observe: nothing in the
 /// networking reads them to decide what to send, so counting can never change how the connection behaves.
-/// Totals only grow; whoever samples them takes differences between two readings.
+/// Totals only grow; whoever samples them takes differences between two readings. The two exceptions are
+/// <see cref="PendingResends"/> and <see cref="UnconfirmedPackets"/>, which are the current sizes of the lists that
+/// hold data until the other side confirms it, so that a reading shows whether either keeps growing.
 /// Byte counts are the packet bytes handed to DTLS, without its encryption overhead or the UDP and IP headers.
 /// </summary>
 internal sealed class NetworkStatistics {
@@ -34,6 +37,23 @@ internal sealed class NetworkStatistics {
     private long _fragmentedPacketsEvicted;
 
     private readonly ConcurrentDictionary<string, long> _sentBytesByKind = new();
+
+    private Func<int> _pendingResends = () => 0;
+    private Func<int> _unconfirmedPackets = () => 0;
+
+    /// <summary>Lost packets whose reliable data is waiting for the other side to confirm it, right now.</summary>
+    public long PendingResends => _pendingResends();
+
+    /// <summary>Sent packets still waiting for an acknowledgement, right now.</summary>
+    public long UnconfirmedPackets => _unconfirmedPackets();
+
+    /// <summary>
+    /// Read the sizes of the lists that wait for confirmations from their owner whenever they are asked for.
+    /// </summary>
+    public void WatchSizes(Func<int> pendingResends, Func<int> unconfirmedPackets) {
+        _pendingResends = pendingResends;
+        _unconfirmedPackets = unconfirmedPackets;
+    }
 
     /// <summary>Bytes of the datagrams handed to DTLS, fragments included.</summary>
     public long BytesSent => Interlocked.Read(ref _bytesSent);

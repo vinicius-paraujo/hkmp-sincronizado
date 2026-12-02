@@ -66,6 +66,16 @@ internal class UdpCongestionManager<TOutgoing, TPacketId>
     private readonly ConcurrentDictionary<ushort, SentPacket<TOutgoing, TPacketId>> _sentQueue;
 
     /// <summary>
+    /// The highest sequence number the other side acknowledged as its latest, or -1 before any acknowledgement.
+    /// </summary>
+    private int _newestAck = -1;
+
+    /// <summary>
+    /// The sent packets that are still waiting for an acknowledgement.
+    /// </summary>
+    public int Unconfirmed => _sentQueue.Count;
+
+    /// <summary>
     /// Whether we have received our first packet from the server.
     /// </summary>
     private bool _firstPacketReceived;
@@ -163,6 +173,69 @@ internal class UdpCongestionManager<TOutgoing, TPacketId>
                 CheckCongestion(sequenceToCheck);
             }
         }
+
+        ForgetUnconfirmable(packet.Ack);
+    }
+
+    /// <summary>
+    /// Forget the sent packets that no acknowledgement can confirm anymore. The other side acknowledges its latest
+    /// packet and the <see cref="UdpUpdateManager.AckSize"/> before it, so once it acknowledges a packet further
+    /// ahead, an older one that was not confirmed is lost for good. Its reliable data is handed over to be resent
+    /// first, if that did not happen yet, so forgetting it loses nothing. Without this, a lost packet would stay
+    /// until its sequence number came round again, tens of minutes later, and every send would walk past it.
+    /// </summary>
+    /// <param name="ack">The latest sequence number the other side acknowledged in the packet just received.</param>
+    private void ForgetUnconfirmable(ushort ack) {
+        // Packets can arrive out of order, so an older acknowledgement must not move the window back
+        if (_newestAck >= 0 && !IsAfter(ack, (ushort) _newestAck)) {
+            return;
+        }
+
+        _newestAck = ack;
+
+        foreach (var pair in _sentQueue) {
+            if (!IsBeyondAckWindow(ack, pair.Key)) {
+                continue;
+            }
+
+            MarkLost(pair.Value);
+            _sentQueue.TryRemove(pair.Key, out _);
+        }
+    }
+
+    /// <summary>
+    /// Whether the sequence number is too far behind the latest acknowledgement to ever be acknowledged.
+    /// </summary>
+    /// <param name="ack">The latest acknowledged sequence number.</param>
+    /// <param name="sequence">The sequence number of a sent packet.</param>
+    internal static bool IsBeyondAckWindow(ushort ack, ushort sequence) {
+        var behind = (ushort) (ack - sequence);
+        // More than half the sequence space behind means the packet is ahead of the acknowledgement instead
+        return behind > UdpUpdateManager.AckSize && behind <= 32768;
+    }
+
+    /// <summary>
+    /// Whether the first sequence number comes after the second, allowing for the numbers wrapping around.
+    /// </summary>
+    private static bool IsAfter(ushort sequence1, ushort sequence2) {
+        var ahead = (ushort) (sequence1 - sequence2);
+        return ahead != 0 && ahead <= 32768;
+    }
+
+    /// <summary>
+    /// Count the packet as lost and hand its reliable data over to be resent, unless that was already done.
+    /// </summary>
+    private void MarkLost(SentPacket<TOutgoing, TPacketId> sentPacket) {
+        if (sentPacket.Lost) {
+            return;
+        }
+
+        sentPacket.Lost = true;
+        _udpUpdateManager.Statistics.CountPacketLost(sentPacket.Packet.ContainsReliableData);
+
+        if (sentPacket.Packet.ContainsReliableData) {
+            _udpUpdateManager.ResendReliableData(sentPacket.Packet);
+        }
     }
 
     /// <summary>
@@ -182,10 +255,12 @@ internal class UdpCongestionManager<TOutgoing, TPacketId>
         }
 
         _sentQueue.Clear();
+        _newestAck = -1;
     }
 
     public void Reset() {
         _sentQueue.Clear();
+        _newestAck = -1;
         _firstPacketReceived = false;
     }
 
@@ -316,18 +391,8 @@ internal class UdpCongestionManager<TOutgoing, TPacketId>
 
             // If the packet was not marked as lost already and the stopwatch has elapsed the maximum expected
             // round trip time, we resend the reliable data
-            if (!sentPacket.Lost && sentPacket.Stopwatch.ElapsedMilliseconds > MaximumExpectedRtt) {
-                sentPacket.Lost = true;
-                _udpUpdateManager.Statistics.CountPacketLost(sentPacket.Packet.ContainsReliableData);
-
-                // Check if this packet contained information that needed to be reliable
-                // and if so, resend the data by adding it to the current packet
-                if (sentPacket.Packet.ContainsReliableData) {
-                    // Logger.Debug(
-                    //     $"Packet ack of seq: {seqSentPacketPair.Key} with reliable data exceeded maximum RTT, assuming lost, resending data");
-
-                    _udpUpdateManager.ResendReliableData(sentPacket.Packet);
-                }
+            if (sentPacket.Stopwatch.ElapsedMilliseconds > MaximumExpectedRtt) {
+                MarkLost(sentPacket);
             }
         }
 

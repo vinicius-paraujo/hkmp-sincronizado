@@ -191,6 +191,7 @@ internal abstract class UdpUpdateManager<TOutgoing, TPacketId> : UdpUpdateManage
     /// </param>
     protected UdpUpdateManager(IUpdateTimerFactory timers, ConnectionTimeouts timeouts) {
         _udpCongestionManager = new UdpCongestionManager<TOutgoing, TPacketId>(this);
+        Statistics.WatchSizes(() => _pendingResends.Count, () => _udpCongestionManager.Unconfirmed);
 
         _receivedQueue = new ConcurrentFixedSizeQueue<ushort>(ReceiveQueueSize);
         _resentQueue = new ConcurrentFixedSizeQueue<ushort>(ReceiveQueueSize);

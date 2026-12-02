@@ -1,3 +1,4 @@
+using Hkmp.Networking;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -42,6 +43,11 @@ internal sealed class SessionClient : IDisposable {
     /// The token of the session the server gave this client, presented on the next connection.
     /// </summary>
     public byte[] Token { get; private set; } = [];
+
+    /// <summary>
+    /// What the current connection's update manager counted so far.
+    /// </summary>
+    public NetworkStatistics Statistics => _updates.Statistics;
 
     /// <summary>
     /// The local endpoint of the current connection's socket.
