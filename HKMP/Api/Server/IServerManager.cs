@@ -84,6 +84,17 @@ public interface IServerManager {
     void ApplyServerSettings(ServerSettings serverSettings);
 
     /// <summary>
+    /// Let a player host rooms or keep it from doing so. A player kept from it hosts a room only when every other
+    /// player in it is also kept from it or has stopped answering; one that hosts its room when kept from it hands
+    /// the room to such a player at once. Use it for a player whose body the room's enemies cannot act on, such as
+    /// one that only watches. Every player may host rooms until an addon says otherwise, and a player that
+    /// disconnects is forgotten. Call it from the server's own thread, as for every other method here.
+    /// </summary>
+    /// <param name="id">The ID of the player.</param>
+    /// <param name="mayHost">Whether the player may host rooms.</param>
+    void SetMayHostScenes(ushort id, bool mayHost);
+
+    /// <summary>
     /// Event that is called when a player connects to the server.
     /// </summary>
     event Action<IServerPlayer> PlayerConnectEvent;

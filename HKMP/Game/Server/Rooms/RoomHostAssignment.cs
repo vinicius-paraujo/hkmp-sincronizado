@@ -17,6 +17,9 @@ internal enum HostChangeReason
 
     /// <summary>The host left the server.</summary>
     Disconnected,
+
+    /// <summary>An addon no longer lets the host run rooms, or the host runs the room ahead of a player it prefers.</summary>
+    Yielded,
 }
 
 /// <summary>
@@ -134,6 +137,12 @@ internal sealed class RoomHostAssignment
         }
 
         ushort? next = _policy.Choose(candidates.Where(player => player != host));
+        // A silent host may resume; until then its room is better kept than handed to one that cannot run it.
+        if (next != null && reason == HostChangeReason.Silent && !_policy.MayHost(next.Value))
+        {
+            return null;
+        }
+
         if (next == null)
         {
             // A silent host keeps the room, since no one could run it instead; a host that is gone cannot.
@@ -147,6 +156,21 @@ internal sealed class RoomHostAssignment
 
         BeginEpoch(room, next.Value);
         return new HostChange(scene, host, next.Value, room.Epoch, room.DeadEntities());
+    }
+
+    /// <summary>
+    /// Moves the room away from a host that should give it up, but only to a player that answers and may host. With
+    /// no such player the host keeps the room, since a room under a poor host still runs and one without a host does
+    /// not.
+    /// </summary>
+    /// <param name="scene">The scene of the room.</param>
+    /// <param name="host">The ID of the player that hosts the room now.</param>
+    /// <param name="candidates">The other players in the room.</param>
+    /// <returns>The change to announce, or null when the host keeps the room.</returns>
+    public HostChange Yield(string scene, ushort host, IEnumerable<ushort> candidates)
+    {
+        var others = candidates.Where(player => player != host).ToList();
+        return others.Any(_policy.IsPreferred) ? Transfer(scene, host, others, HostChangeReason.Yielded) : null;
     }
 
     /// <summary>

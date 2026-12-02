@@ -70,6 +70,11 @@ internal abstract class ServerManager : IServerManager {
     /// </summary>
     private readonly ConcurrentDictionary<ushort, byte> _silentPlayers = new ConcurrentDictionary<ushort, byte>();
 
+    /// <summary>
+    /// The players an addon keeps from hosting rooms.
+    /// </summary>
+    private readonly ConcurrentDictionary<ushort, byte> _barredHosts = new ConcurrentDictionary<ushort, byte>();
+
     private readonly ConcurrentDictionary<ServerEntityKey, ServerEntityData> _entityData;
     
     /// <summary>
@@ -251,7 +256,8 @@ internal abstract class ServerManager : IServerManager {
         _entityData = new ConcurrentDictionary<ServerEntityKey, ServerEntityData>();
         _rooms = new RoomHostAssignment(new HostCandidatePolicy(
             id => _silentPlayers.ContainsKey(id),
-            id => ServerOwnerKey != null && _playerData.TryGetValue(id, out var player) && player.AuthKey == ServerOwnerKey
+            id => ServerOwnerKey != null && _playerData.TryGetValue(id, out var player) && player.AuthKey == ServerOwnerKey,
+            id => !_barredHosts.ContainsKey(id)
         ));
 
         _pingReport = new CoreTimer(_netServer.Core, PingReportMillis, true);
@@ -1319,6 +1325,7 @@ internal abstract class ServerManager : IServerManager {
         // its scene host transfer; without this, a room whose host disconnects freezes for everyone left in it.
         TransferSceneHost(id, HostChangeReason.Disconnected);
         _silentPlayers.TryRemove(id, out _);
+        _barredHosts.TryRemove(id, out _);
 
         foreach (var idPlayerDataPair in _playerData) {
             if (idPlayerDataPair.Key == id) {
@@ -1782,19 +1789,47 @@ foreach (var data in entityUpdate.GenericData) {
         }
 
         var sceneName = playerData.CurrentScene;
-        var change = _rooms.Transfer(sceneName, id, PlayersIn(sceneName), reason);
+        Announce(_rooms.Transfer(sceneName, id, PlayersIn(sceneName), reason), reason);
+    }
+
+    /// <summary>
+    /// Tells the new host of a room that it hosts it, and the previous one that it no longer does.
+    /// </summary>
+    /// <param name="change">The change, or null when the host stayed.</param>
+    /// <param name="reason">Why the role moved; a player that disconnected is not told it lost the role.</param>
+    private void Announce(HostChange change, HostChangeReason reason) {
         SyncHostFlags();
         if (change == null) {
             return;
         }
 
-        _netServer.GetUpdateManagerForClient(change.NewHost)?.SetSceneHostTransfer(sceneName, true, change.Epoch, change.Dead);
+        _netServer.GetUpdateManagerForClient(change.NewHost)?.SetSceneHostTransfer(change.Scene, true, change.Epoch, change.Dead);
         // A stalled host still receives; without this it would keep acting as host once it resumes.
         if (reason != HostChangeReason.Disconnected) {
-            _netServer.GetUpdateManagerForClient(id)?.SetSceneHostTransfer(sceneName, false, change.Epoch, change.Dead);
+            _netServer.GetUpdateManagerForClient(change.PreviousHost)?.SetSceneHostTransfer(change.Scene, false, change.Epoch, change.Dead);
         }
 
-        Logger.Info($"Scene host of {sceneName} moved from {id} to {change.NewHost}, epoch {change.Epoch}");
+        Logger.Info($"Scene host of {change.Scene} moved from {change.PreviousHost} to {change.NewHost} ({reason}), epoch {change.Epoch}");
+    }
+
+    /// <inheritdoc />
+    public void SetMayHostScenes(ushort id, bool mayHost) {
+        _netServer.Guard.Check(nameof(SetMayHostScenes));
+        bool changed = mayHost ? _barredHosts.TryRemove(id, out _) : _barredHosts.TryAdd(id, 0);
+        if (!changed || !FullSynchronisation || !_playerData.TryGetValue(id, out var playerData)
+            || string.IsNullOrEmpty(playerData.CurrentScene)) {
+            return;
+        }
+
+        // A barred host hands its room to a player that may host it; a player allowed again takes the room from a
+        // barred host, so a room never stays with a player whose body the room's enemies cannot act on.
+        var sceneName = playerData.CurrentScene;
+        var host = _rooms.HostOf(sceneName);
+        if (host == null || (mayHost ? !_barredHosts.ContainsKey(host.Value) : host.Value != id)) {
+            return;
+        }
+
+        Announce(_rooms.Yield(sceneName, host.Value, PlayersIn(sceneName)), HostChangeReason.Yielded);
     }
 
     /// <summary>

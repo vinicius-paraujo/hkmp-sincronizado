@@ -94,6 +94,52 @@ public class RoomHostAssignmentTests {
     }
 
     [Fact]
+    public void The_policy_puts_players_kept_from_hosting_after_the_others_even_the_server_owner() {
+        var barred = new HashSet<ushort> { 5, 3 };
+        var silent = new HashSet<ushort> { 4 };
+        var policy = new HostCandidatePolicy(silent.Contains, player => player == 5, player => !barred.Contains(player));
+
+        Assert.Equal((ushort) 6, policy.Choose([3, 5, 6]));
+        Assert.Equal((ushort) 5, policy.Choose([3, 5]));
+        Assert.Equal((ushort) 3, policy.Choose([3, 4]));
+    }
+
+    [Fact]
+    public void A_host_kept_from_hosting_yields_only_to_a_player_that_may_host_and_answers() {
+        var barred = new HashSet<ushort> { 1 };
+        var silent = new HashSet<ushort>();
+        var rooms = new RoomHostAssignment(new HostCandidatePolicy(silent.Contains, _ => false, player => !barred.Contains(player)));
+        rooms.Enter(Room, 1, true);
+        rooms.Enter(Room, 2, true);
+        rooms.Enter(Room, 3, true);
+        barred.Add(2);
+        silent.Add(3);
+
+        Assert.Null(rooms.Yield(Room, 1, [1, 2, 3]));
+        Assert.Equal((ushort) 1, rooms.HostOf(Room));
+
+        silent.Remove(3);
+        var change = rooms.Yield(Room, 1, [1, 2, 3]);
+
+        Assert.Equal((ushort) 3, change.NewHost);
+        Assert.Equal((ushort) 3, rooms.HostOf(Room));
+    }
+
+    [Fact]
+    public void A_silent_host_keeps_its_room_rather_than_hand_it_to_a_player_kept_from_hosting() {
+        var barred = new HashSet<ushort> { 2 };
+        var rooms = new RoomHostAssignment(new HostCandidatePolicy(_ => false, _ => false, player => !barred.Contains(player)));
+        rooms.Enter(Room, 1, true);
+        rooms.Enter(Room, 2, true);
+
+        Assert.Null(rooms.Transfer(Room, 1, [2], HostChangeReason.Silent));
+        Assert.Equal((ushort) 1, rooms.HostOf(Room));
+
+        var change = rooms.Transfer(Room, 1, [2], HostChangeReason.Disconnected);
+        Assert.Equal((ushort) 2, change.NewHost);
+    }
+
+    [Fact]
     public void A_death_counts_from_the_host_of_its_epoch_even_after_the_room_changed_hands() {
         var rooms = NewAssignment();
         var epoch = rooms.Enter(Room, 1, true).Epoch;
