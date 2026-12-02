@@ -22,7 +22,6 @@ public class TransportPartsTests {
             [state, peerEvent, next, action];
 
         yield return Row(PeerState.Handshake, PeerEvent.Datagram, PeerState.Handshake, PeerAction.DeliverToHandshake);
-        yield return Row(PeerState.Handshake, PeerEvent.NewClientHello, PeerState.Handshake, PeerAction.DeliverToHandshake);
         yield return Row(PeerState.Handshake, PeerEvent.HandshakeSucceeded, PeerState.Established, PeerAction.AnnounceEstablished);
         yield return Row(PeerState.Handshake, PeerEvent.HandshakeFailed, PeerState.Closed, PeerAction.AnnounceFailure);
         yield return Row(PeerState.Handshake, PeerEvent.HandshakeDeadline, PeerState.Closed, PeerAction.AnnounceFailure);

@@ -25,7 +25,7 @@ internal class DtlsServerClient {
     /// <summary>
     /// Construct the client from its encrypted transport and endpoint.
     /// </summary>
-    /// <param name="dtlsTransport">The DTLS transport, or null for a client without a session.</param>
+    /// <param name="dtlsTransport">The DTLS transport of the handshake that established the client.</param>
     /// <param name="endPoint">The IP endpoint of the client.</param>
     public DtlsServerClient(DtlsTransport dtlsTransport, IPEndPoint endPoint) {
         DtlsTransport = dtlsTransport;

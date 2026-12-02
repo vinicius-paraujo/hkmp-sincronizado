@@ -37,7 +37,7 @@ internal enum ServerLifecycleEvent
     /// <summary>The socket could not be bound to the port.</summary>
     PortRefused,
 
-    /// <summary>The supervisor gave up on a network loop, or the core failed.</summary>
+    /// <summary>The supervisor gave up on the network loop.</summary>
     LoopFailed,
 
     /// <summary>The player leaves, or the process closes.</summary>
@@ -70,10 +70,10 @@ internal enum ServerLifecycleAction
     /// <summary>Records the reason, tells the sessions and publishes the state.</summary>
     RecordFailureAndEndSessions,
 
-    /// <summary>Asks the threads to end and arms the stop deadline.</summary>
+    /// <summary>Asks the threads to end and waits for them up to the stop deadline.</summary>
     EndThreads,
 
-    /// <summary>Tells the sessions, asks the threads to end and arms the stop deadline.</summary>
+    /// <summary>Tells the sessions, asks the threads to end and waits for them up to the stop deadline.</summary>
     EndSessionsAndThreads,
 
     /// <summary>Records the threads that did not end and publishes the state.</summary>

@@ -61,30 +61,16 @@ internal enum SessionEvent
 }
 
 /// <summary>
-/// What the owner of a session does when a transition happens.
+/// What the owner of a session does when a transition happens. A session that never admitted a player moves
+/// without an action: the owner sends the refusal and ends the connection on its own, whatever the session's state.
 /// </summary>
 internal enum SessionAction
 {
     /// <summary>Nothing.</summary>
     None,
 
-    /// <summary>Hands the data to the connection phase.</summary>
-    DeliverToConnectionPhase,
-
     /// <summary>Issues the token, registers the player, tells the addons and sends the acceptance.</summary>
     Admit,
-
-    /// <summary>Sends the reason of the refusal and arms the admission deadline.</summary>
-    SendRefusal,
-
-    /// <summary>Ends the connection of a session that never admitted a player.</summary>
-    CloseConnection,
-
-    /// <summary>Ends the connection and counts the attempt in the limit of its endpoint.</summary>
-    CloseRefused,
-
-    /// <summary>Hands the data on and rearms the silence deadline.</summary>
-    Deliver,
 
     /// <summary>Tells the server manager and the addons of the silence and arms the drop deadline.</summary>
     Suspend,
@@ -117,19 +103,13 @@ internal static class SessionAutomaton
 {
     private static readonly Dictionary<(SessionState, SessionEvent), SessionTransition> Table = new()
     {
-        [(SessionState.Admitting, SessionEvent.Packet)] =
-            new(SessionState.Admitting, SessionAction.DeliverToConnectionPhase),
         [(SessionState.Admitting, SessionEvent.Accepted)] = new(SessionState.Active, SessionAction.Admit),
-        [(SessionState.Admitting, SessionEvent.Refused)] = new(SessionState.Refusing, SessionAction.SendRefusal),
-        [(SessionState.Admitting, SessionEvent.AdmissionDeadline)] =
-            new(SessionState.Ended, SessionAction.CloseConnection),
-        [(SessionState.Admitting, SessionEvent.Leave)] = new(SessionState.Ended, SessionAction.CloseConnection),
-        [(SessionState.Refusing, SessionEvent.ResponseDelivered)] =
-            new(SessionState.Ended, SessionAction.CloseRefused),
-        [(SessionState.Refusing, SessionEvent.AdmissionDeadline)] =
-            new(SessionState.Ended, SessionAction.CloseRefused),
-        [(SessionState.Refusing, SessionEvent.Leave)] = new(SessionState.Ended, SessionAction.CloseRefused),
-        [(SessionState.Active, SessionEvent.Packet)] = new(SessionState.Active, SessionAction.Deliver),
+        [(SessionState.Admitting, SessionEvent.Refused)] = new(SessionState.Refusing, SessionAction.None),
+        [(SessionState.Admitting, SessionEvent.AdmissionDeadline)] = new(SessionState.Ended, SessionAction.None),
+        [(SessionState.Admitting, SessionEvent.Leave)] = new(SessionState.Ended, SessionAction.None),
+        [(SessionState.Refusing, SessionEvent.ResponseDelivered)] = new(SessionState.Ended, SessionAction.None),
+        [(SessionState.Refusing, SessionEvent.AdmissionDeadline)] = new(SessionState.Ended, SessionAction.None),
+        [(SessionState.Refusing, SessionEvent.Leave)] = new(SessionState.Ended, SessionAction.None),
         [(SessionState.Active, SessionEvent.Silence)] = new(SessionState.Suspended, SessionAction.Suspend),
         [(SessionState.Active, SessionEvent.Resumption)] = new(SessionState.Active, SessionAction.SwapConnection),
         [(SessionState.Active, SessionEvent.Leave)] = new(SessionState.Ended, SessionAction.AnnounceLeave),

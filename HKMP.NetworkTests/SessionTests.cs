@@ -16,15 +16,13 @@ public class SessionTests {
         object[] Row(SessionState state, SessionEvent sessionEvent, SessionState next, SessionAction action) =>
             [state, sessionEvent, next, action];
 
-        yield return Row(SessionState.Admitting, SessionEvent.Packet, SessionState.Admitting, SessionAction.DeliverToConnectionPhase);
         yield return Row(SessionState.Admitting, SessionEvent.Accepted, SessionState.Active, SessionAction.Admit);
-        yield return Row(SessionState.Admitting, SessionEvent.Refused, SessionState.Refusing, SessionAction.SendRefusal);
-        yield return Row(SessionState.Admitting, SessionEvent.AdmissionDeadline, SessionState.Ended, SessionAction.CloseConnection);
-        yield return Row(SessionState.Admitting, SessionEvent.Leave, SessionState.Ended, SessionAction.CloseConnection);
-        yield return Row(SessionState.Refusing, SessionEvent.ResponseDelivered, SessionState.Ended, SessionAction.CloseRefused);
-        yield return Row(SessionState.Refusing, SessionEvent.AdmissionDeadline, SessionState.Ended, SessionAction.CloseRefused);
-        yield return Row(SessionState.Refusing, SessionEvent.Leave, SessionState.Ended, SessionAction.CloseRefused);
-        yield return Row(SessionState.Active, SessionEvent.Packet, SessionState.Active, SessionAction.Deliver);
+        yield return Row(SessionState.Admitting, SessionEvent.Refused, SessionState.Refusing, SessionAction.None);
+        yield return Row(SessionState.Admitting, SessionEvent.AdmissionDeadline, SessionState.Ended, SessionAction.None);
+        yield return Row(SessionState.Admitting, SessionEvent.Leave, SessionState.Ended, SessionAction.None);
+        yield return Row(SessionState.Refusing, SessionEvent.ResponseDelivered, SessionState.Ended, SessionAction.None);
+        yield return Row(SessionState.Refusing, SessionEvent.AdmissionDeadline, SessionState.Ended, SessionAction.None);
+        yield return Row(SessionState.Refusing, SessionEvent.Leave, SessionState.Ended, SessionAction.None);
         yield return Row(SessionState.Active, SessionEvent.Silence, SessionState.Suspended, SessionAction.Suspend);
         yield return Row(SessionState.Active, SessionEvent.Resumption, SessionState.Active, SessionAction.SwapConnection);
         yield return Row(SessionState.Active, SessionEvent.Leave, SessionState.Ended, SessionAction.AnnounceLeave);

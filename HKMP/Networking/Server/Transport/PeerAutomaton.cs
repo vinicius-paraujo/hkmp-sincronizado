@@ -25,7 +25,9 @@ internal enum PeerEvent
     /// <summary>A datagram arrived from the peer's endpoint.</summary>
     Datagram,
 
-    /// <summary>A client hello of a new handshake with a valid cookie arrived from the same endpoint.</summary>
+    /// <summary>
+    /// A client hello of a new handshake with a valid cookie arrived from an established peer's endpoint.
+    /// </summary>
     NewClientHello,
 
     /// <summary>The handshake pool finished the handshake.</summary>
@@ -55,7 +57,7 @@ internal enum PeerAction
     /// <summary>Marks the peer as established and tells the server.</summary>
     AnnounceEstablished,
 
-    /// <summary>Removes the peer and tells the server why its handshake ended.</summary>
+    /// <summary>Removes the peer, whose handshake ended without a session.</summary>
     AnnounceFailure,
 
     /// <summary>Cancels the handshake in progress and removes the peer.</summary>
@@ -64,10 +66,12 @@ internal enum PeerAction
     /// <summary>Decrypts the datagram and hands the data to the server.</summary>
     Decrypt,
 
-    /// <summary>Closes the peer, tells the server it was replaced, and starts a new peer for the endpoint.</summary>
+    /// <summary>
+    /// Closes the session, removes the peer and tells the server it ended; the new handshake gets its own peer.
+    /// </summary>
     Replace,
 
-    /// <summary>Closes the encrypted transport and removes the peer.</summary>
+    /// <summary>Closes the session, removes the peer and tells the server it ended.</summary>
     CloseTransport,
 }
 
@@ -87,7 +91,6 @@ internal static class PeerAutomaton
     private static readonly Dictionary<(PeerState, PeerEvent), PeerTransition> Table = new()
     {
         [(PeerState.Handshake, PeerEvent.Datagram)] = new(PeerState.Handshake, PeerAction.DeliverToHandshake),
-        [(PeerState.Handshake, PeerEvent.NewClientHello)] = new(PeerState.Handshake, PeerAction.DeliverToHandshake),
         [(PeerState.Handshake, PeerEvent.HandshakeSucceeded)] =
             new(PeerState.Established, PeerAction.AnnounceEstablished),
         [(PeerState.Handshake, PeerEvent.HandshakeFailed)] = new(PeerState.Closed, PeerAction.AnnounceFailure),

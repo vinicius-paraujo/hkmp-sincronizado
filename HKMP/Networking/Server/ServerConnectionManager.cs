@@ -32,6 +32,12 @@ internal class ServerConnectionManager : ConnectionManager {
     private readonly IUpdateTimer _timeoutTimer;
 
     /// <summary>
+    /// What runs once the answer to the connection request reached the client. The answer is only created after
+    /// the request was decided, so the decision leaves the completion here for the answer to take.
+    /// </summary>
+    private Action _connectionCompleted;
+
+    /// <summary>
     /// Event that is called when the client has sent the client info, and thus we can check the connection request.
     /// </summary>
     public event Action<ushort, ClientInfo, ServerInfo> ConnectionRequestEvent;
@@ -76,8 +82,6 @@ internal class ServerConnectionManager : ConnectionManager {
         
         _timeoutTimer.Stop();
     }
-
-    private Action _connectionCompleted;
 
     /// <summary>
     /// Finish up the connection and execute the given callback when it is finished.
