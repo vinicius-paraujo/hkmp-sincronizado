@@ -70,14 +70,4 @@ internal sealed class PlayerIdPool
             _resting[id] = _clock();
         }
     }
-
-    /// <summary>
-    /// Whether the id is in use.
-    /// </summary>
-    /// <param name="id">The id.</param>
-    /// <returns>True if it was taken and not given back.</returns>
-    public bool InUse(ushort id)
-    {
-        return _inUse.Contains(id);
-    }
 }

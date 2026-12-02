@@ -11,8 +11,8 @@ using Hkmp.Eventing.ServerEvents;
 using Hkmp.Game.Client.Entity.Component;
 using Hkmp.Game.Client.Save;
 using Hkmp.Game.Command.Server;
-using Hkmp.Game.Server.Core;
 using Hkmp.Game.Server.Auth;
+using Hkmp.Game.Server.Core;
 using Hkmp.Game.Server.Rooms;
 using Hkmp.Game.Server.Save;
 using Hkmp.Game.Server.Sessions;
@@ -44,11 +44,6 @@ internal abstract class ServerManager : IServerManager {
     /// The name of the authorized file.
     /// </summary>
     private const string AuthorizedFileName = "authorized.json";
-
-    /// <summary>
-    /// The maximum length of a username, for validation purposes in multiple places.
-    /// </summary>
-    public const int MaxUsernameLength = 20;
 
     /// <summary>
     /// The net server instance.
@@ -179,7 +174,7 @@ internal abstract class ServerManager : IServerManager {
     /// <summary>
     /// The thread that runs the server. Work that comes from other threads is handed to it.
     /// </summary>
-    protected Hkmp.Game.Server.Core.ServerCore Core => _netServer.Core;
+    protected ServerCore Core => _netServer.Core;
 
     /// <inheritdoc />
     public IServerSettings ServerSettings => InternalServerSettings;
@@ -773,7 +768,7 @@ internal abstract class ServerManager : IServerManager {
             return;
         }
 
-        HandlePlayerLeaveScene(id, false, false, playerLeaveScene.SceneName);
+        HandlePlayerLeaveScene(id, playerLeaveScene.SceneName);
 
         try {
             PlayerLeaveSceneEvent?.Invoke(playerData);
@@ -1217,27 +1212,26 @@ internal abstract class ServerManager : IServerManager {
     }
 
     /// <summary>
-    /// Handle a player leaving a scene by transition, disconnect or timeout.
+    /// Handle a player of the game leaving its scene. A player that leaves the server is handled by
+    /// <see cref="ProcessPlayerDisconnect"/> instead.
     /// </summary>
     /// <param name="id">The ID of the player that left the scene.</param>
-    /// <param name="disconnected">Whether the player disconnected from the server.</param>
-    /// <param name="timeout">Whether the disconnect was due to connection timeout.</param>
     /// <param name="sceneName">The name of the scene that the player left (if known from a received packet), or null
     /// if no such name is known.</param>
-    private void HandlePlayerLeaveScene(ushort id, bool disconnected, bool timeout = false, string sceneName = null) {
+    private void HandlePlayerLeaveScene(ushort id, string sceneName = null) {
         if (!_playerData.TryGetValue(id, out var playerData)) {
-            Logger.Warn($"Handling player leave scene (dc: {disconnected}) for ID {id}, but player is not in mapping");
+            Logger.Warn($"Handling player leave scene for ID {id}, but player is not in mapping");
             return;
         }
 
         sceneName ??= playerData.CurrentScene;
 
-        if (!disconnected && sceneName.Length == 0) {
+        if (sceneName.Length == 0) {
             Logger.Warn($"Handling player leave scene for ID {id}, but there was no last scene registered");
             return;
         }
-        
-        Logger.Info($"Handling player leave scene (dc: {disconnected}) for ID {id}, left scene: {sceneName}");
+
+        Logger.Info($"Handling player leave scene for ID {id}, left scene: {sceneName}");
 
         // If the current scene of the player is the one being left, we can set it to an empty string
         // It can happen that enter scene data arrives earlier than the leave scene packet, in which case this will
@@ -1246,18 +1240,11 @@ internal abstract class ServerManager : IServerManager {
             playerData.CurrentScene = "";
         }
 
-        var username = playerData.Username;
-        
         // Keep track of whether the scene that the player has left is now empty
         var isSceneNowEmpty = true;
 
         // A host that leaves hands the room over before anyone hears it left, so the room is never without a host
-        var change = _rooms.Transfer(
-            sceneName,
-            id,
-            PlayersIn(sceneName).Where(other => other != id),
-            disconnected ? HostChangeReason.Disconnected : HostChangeReason.LeftRoom
-        );
+        var change = _rooms.Transfer(sceneName, id, PlayersIn(sceneName), HostChangeReason.LeftRoom);
 
         foreach (var idPlayerDataPair in _playerData) {
             if (idPlayerDataPair.Key == id) {
@@ -1280,11 +1267,7 @@ internal abstract class ServerManager : IServerManager {
                     Logger.Info($"  {idPlayerDataPair.Key} has become scene host");
                 }
 
-                if (disconnected) {
-                    updateManager.AddPlayerDisconnectData(id, username, timeout);
-                } else {
-                    updateManager.AddPlayerLeaveSceneData(id, sceneName);
-                }
+                updateManager.AddPlayerLeaveSceneData(id, sceneName);
             }
         }
 
@@ -1293,11 +1276,6 @@ internal abstract class ServerManager : IServerManager {
         }
 
         SyncHostFlags();
-
-        if (disconnected) {
-            // Now remove the client from the player data mapping
-            _playerData.TryRemove(id, out _);
-        }
     }
 
     /// <summary>
@@ -1318,8 +1296,8 @@ internal abstract class ServerManager : IServerManager {
         var username = playerData.Username;
         var sceneName = playerData.CurrentScene;
 
-        // The leave-scene handling below runs after the player is removed from the mapping and so never reaches
-        // its scene host transfer; without this, a room whose host disconnects freezes for everyone left in it.
+        // A player that leaves the server also leaves its room: its role moves on, or the room would freeze for
+        // everyone left in it, and the room is forgotten below if no one is left.
         TransferSceneHost(id, HostChangeReason.Disconnected);
         _silentPlayers.TryRemove(id, out _);
         _barredHosts.TryRemove(id, out _);
@@ -1338,11 +1316,8 @@ internal abstract class ServerManager : IServerManager {
 
         // Now remove the client from the player data mapping
         _playerData.TryRemove(id, out _);
-        
-        HandlePlayerLeaveScene(id, true, timeout);
 
-        // That handling no longer finds the player either, so a room it was the last one in is forgotten here;
-        // otherwise the next visit receives the entities and deaths of this one.
+        // Otherwise the next visit of a room it was the last one in receives the entities and deaths of this one.
         if (FullSynchronisation && !string.IsNullOrEmpty(sceneName)
             && !_playerData.Values.Any(other => other.CurrentScene == sceneName)) {
             ForgetRoom(sceneName);
@@ -1613,7 +1588,7 @@ internal abstract class ServerManager : IServerManager {
         _silentPlayers.TryRemove(id, out _);
 
         if (_playerData.TryGetValue(id, out var playerData) && playerData.CurrentScene.Length > 0) {
-            HandlePlayerLeaveScene(id, false);
+            HandlePlayerLeaveScene(id);
         }
     }
 
@@ -1747,7 +1722,7 @@ internal abstract class ServerManager : IServerManager {
     /// <returns>The death data the room's authority accepted, new or already recorded.</returns>
     private List<EntityNetworkData> RecordDeaths(ushort id, string sceneName, ReliableEntityUpdate entityUpdate) {
         var accepted = new List<EntityNetworkData>();
-foreach (var data in entityUpdate.GenericData) {
+        foreach (var data in entityUpdate.GenericData) {
             if (data.Type != EntityComponentType.Death) {
                 continue;
             }

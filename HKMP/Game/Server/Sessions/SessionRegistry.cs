@@ -71,16 +71,6 @@ internal sealed class SessionRegistry<TConnection> where TConnection : class
     }
 
     /// <summary>
-    /// The session of an admitted player.
-    /// </summary>
-    /// <param name="playerId">The id of the player.</param>
-    /// <returns>The session, or null.</returns>
-    public Session<TConnection> OfPlayer(ushort playerId)
-    {
-        return _byPlayer.TryGetValue(playerId, out Session<TConnection> session) ? session : null;
-    }
-
-    /// <summary>
     /// The live session the token belongs to.
     /// </summary>
     /// <param name="token">The token a new connection presented.</param>

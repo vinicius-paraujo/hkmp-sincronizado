@@ -142,7 +142,8 @@ internal sealed class AdmissionPolicy
         }
 
         // A second game with the same settings must not take the place of the player already in. A suspended
-        // session of the same key was ended before this decision, so a live one here still sends.
+        // session of the same key was ended before this decision, so a live session found here belongs to a game that
+        // still sends.
         if (_rules.IsNameInUse(request.Username))
         {
             return AdmissionDecision.Refuse(ConnectionRejection.UsernameInUse);

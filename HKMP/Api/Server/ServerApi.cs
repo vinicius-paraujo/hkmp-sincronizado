@@ -2,6 +2,7 @@ using System;
 using Hkmp.Api.Command.Server;
 using Hkmp.Api.Eventing;
 using Hkmp.Api.Server.Networking;
+using Hkmp.Game.Server.Core;
 
 namespace Hkmp.Api.Server;
 
@@ -24,14 +25,14 @@ internal class ServerApi : IServerApi {
     /// <summary>
     /// The thread that runs the server.
     /// </summary>
-    private readonly Hkmp.Game.Server.Core.ServerCore _core;
+    private readonly ServerCore _core;
 
     public ServerApi(
         IServerManager serverManager,
         IServerCommandManager commandManager,
         INetServer netServer,
         IEventAggregator eventAggregator,
-        Hkmp.Game.Server.Core.ServerCore core
+        ServerCore core
     ) {
         _core = core;
         ServerManager = serverManager;

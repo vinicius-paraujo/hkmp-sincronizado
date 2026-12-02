@@ -24,10 +24,6 @@ internal sealed class Scheduler
         _clock = clock;
     }
 
-    /// <summary>
-    /// The current time of the scheduler's clock in milliseconds.
-    /// </summary>
-    public long Now => _clock();
 
     /// <summary>
     /// The number of deadlines waiting, cancelled ones included until their time comes.

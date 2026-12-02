@@ -51,9 +51,9 @@ internal sealed class HostCandidatePolicy
     /// Chooses the host among the candidates. A silent candidate is chosen only when every candidate is silent,
     /// because its room would freeze for the others. Next come the players an addon keeps from hosting, such as one
     /// that only watches and has no body the room's enemies could act on; they host only when no one else can.
-    /// Among the rest, the server owner's client comes first: it
-    /// reaches the server through the local interface and cannot be cut off by the network. The lowest ID breaks
-    /// the remaining ties, so the same room always gives the same answer.
+    /// Among the rest, the server owner's client comes first: it reaches the server through the local interface and
+    /// cannot be cut off by the network. The lowest ID breaks the remaining ties, so the same room always gives the
+    /// same answer.
     /// </summary>
     /// <param name="candidates">The players that may host the room.</param>
     /// <returns>The chosen player, or null when there is no candidate.</returns>
