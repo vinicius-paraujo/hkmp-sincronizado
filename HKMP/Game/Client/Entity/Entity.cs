@@ -1,20 +1,16 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Hkmp.Collection;
 using Hkmp.Fsm;
 using Hkmp.Game.Client.Entity.Action;
 using Hkmp.Game.Client.Entity.Component;
 using Hkmp.Networking.Client;
-using Hkmp.Networking.Packet.Data;
 using Hkmp.Util;
 using HutongGames.PlayMaker;
-using Modding;
 using On.HutongGames.PlayMaker.Actions;
 using UnityEngine;
 using Logger = Hkmp.Logging.Logger;
-using Vector2 = Hkmp.Math.Vector2;
 
 namespace Hkmp.Game.Client.Entity;
 
@@ -547,7 +543,6 @@ internal partial class Entity {
     /// <summary>
     /// Callback method for handling updates.
     /// </summary>
-    [SuppressMessage("ReSharper", "CompareOfFloatsByEqualityOperator")]
     private void OnUpdate() {
         SettleSelfDetachingParts();
         TrackLeftStart();
@@ -729,6 +724,8 @@ internal partial class Entity {
         ReplicaPlaces.Remove(Object.Client);
         On.tk2dSpriteAnimator.Play_tk2dSpriteAnimationClip_float_float -= OnAnimationPlayed;
         On.ObjectPool.Recycle_GameObject -= ObjectPoolOnRecycleGameObject;
+        // Only knowing the scene host removes this hook, and an entity can be destroyed before that.
+        ActivateGameObject.DoActivateGameObject -= OnDoActivateGameObject;
         EndReplicaActions("the entity was destroyed");
 
         foreach (var component in _components.Values.Distinct()) {

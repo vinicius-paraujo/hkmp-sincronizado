@@ -11,11 +11,11 @@ internal partial class Entity {
     private void RememberLooseParts() {
         _looseParts = new HostClientPair<LooseParts> {
             Host = new LooseParts(Object.Host),
-            Client = Object.Client == null ? null : new LooseParts(Object.Client)
+            Client = new LooseParts(Object.Client)
         };
         _selfDetachingParts = new HostClientPair<SelfDetachingParts> {
             Host = new SelfDetachingParts(Object.Host),
-            Client = Object.Client == null ? null : new SelfDetachingParts(Object.Client)
+            Client = new SelfDetachingParts(Object.Client)
         };
     }
 
@@ -25,8 +25,8 @@ internal partial class Entity {
     /// <summary>Keeps the parts that left a body as it started where the room placed them.</summary>
     private void SettleSelfDetachingParts() {
         if (_selfDetachingParts == null) return;
-        _selfDetachingParts.Host?.Settle($"({Id}, {Type})");
-        _selfDetachingParts.Client?.Settle($"({Id}, {Type})");
+        _selfDetachingParts.Host.Settle($"({Id}, {Type})");
+        _selfDetachingParts.Client.Settle($"({Id}, {Type})");
     }
 
     /// <summary>Shows the loose parts of the object that now stands in for the entity, and hides the other's.</summary>
@@ -35,7 +35,7 @@ internal partial class Entity {
         var shown = LoosePartsRule.Shown(_role == _host, _isSceneHostDetermined, _model.KeepsOriginalOn);
         if (!shown.HasValue) return;
 
-        _looseParts.Host?.Show(shown.Value.Original, $"({Id}, {Type})");
-        _looseParts.Client?.Show(shown.Value.Replica, $"({Id}, {Type})");
+        _looseParts.Host.Show(shown.Value.Original, $"({Id}, {Type})");
+        _looseParts.Client.Show(shown.Value.Replica, $"({Id}, {Type})");
     }
 }

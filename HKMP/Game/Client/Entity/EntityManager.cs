@@ -310,14 +310,7 @@ internal class EntityManager {
         }
 
         if (!_entities.TryGetValue(entityUpdate.Id, out var entity) || !IsSceneHostDetermined) {
-            if (IsSceneHostDetermined) {
-                Logger.Debug($"Could not find entity ({entityUpdate.Id}) to apply update for; storing update for now");
-            } else {
-                Logger.Debug("Scene host is not determined yet to apply update; storing update for now");
-            }
-
-            if (queueIfMissing) _receivedUpdates.Enqueue(entityUpdate);
-
+            Defer(entityUpdate, queueIfMissing);
             return false;
         }
 
@@ -370,14 +363,7 @@ internal class EntityManager {
         }
 
         if (!_entities.TryGetValue(entityUpdate.Id, out var entity) || !IsSceneHostDetermined) {
-            if (IsSceneHostDetermined) {
-                Logger.Debug($"Could not find entity ({entityUpdate.Id}) to apply update for; storing update for now");
-            } else {
-                Logger.Debug("Scene host is not determined yet to apply update; storing update for now");
-            }
-
-            if (queueIfMissing) _receivedUpdates.Enqueue(entityUpdate);
-
+            Defer(entityUpdate, queueIfMissing);
             return false;
         }
 
@@ -398,6 +384,21 @@ internal class EntityManager {
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Keeps an update whose entity or scene host is not known yet, to apply once it is.
+    /// </summary>
+    /// <param name="entityUpdate">The update that could not be applied.</param>
+    /// <param name="queueIfMissing">Whether to keep it; false when the queue itself retries it.</param>
+    private void Defer(BaseEntityUpdate entityUpdate, bool queueIfMissing) {
+        if (IsSceneHostDetermined) {
+            Logger.Debug($"Could not find entity ({entityUpdate.Id}) to apply update for; storing update for now");
+        } else {
+            Logger.Debug("Scene host is not determined yet to apply update; storing update for now");
+        }
+
+        if (queueIfMissing) _receivedUpdates.Enqueue(entityUpdate);
     }
 
     /// <summary>
@@ -520,9 +521,7 @@ internal class EntityManager {
     /// Clears all the registered entities, and resets static components.
     /// </summary>
     private void ClearEntities() {
-        foreach (var entity in _entities.Values) {
-            entity.Destroy();
-        }
+        ForEachEntity(entity => entity.Destroy(), "Could not destroy {0}");
 
         // Clear the list of entities and the queue of received updates that have not been applied yet
         _entities.Clear();

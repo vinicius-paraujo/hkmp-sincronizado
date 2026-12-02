@@ -1,8 +1,7 @@
 using System;
-using Hkmp.Networking.Client.Connection;
 using Hkmp.Game.Server;
+using Hkmp.Networking.Client.Connection;
 using Hkmp.Networking.Server.Lifecycle;
-using Hkmp.Util;
 
 namespace Hkmp.Game.Client.Hosting;
 

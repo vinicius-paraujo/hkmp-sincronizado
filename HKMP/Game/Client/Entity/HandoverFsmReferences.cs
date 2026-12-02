@@ -1,5 +1,3 @@
-using HutongGames.PlayMaker;
-using UnityEngine;
 using Logger = Hkmp.Logging.Logger;
 
 namespace Hkmp.Game.Client.Entity;

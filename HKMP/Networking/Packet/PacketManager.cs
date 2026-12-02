@@ -5,7 +5,6 @@ using Hkmp.Logging;
 using Hkmp.Networking.Packet.Connection;
 using Hkmp.Networking.Packet.Data;
 using Hkmp.Networking.Packet.Update;
-using Hkmp.Util;
 
 namespace Hkmp.Networking.Packet;
 

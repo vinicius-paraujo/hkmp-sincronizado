@@ -14,7 +14,6 @@ using Modding.Menu;
 using Modding.Menu.Config;
 using UnityEngine;
 using UnityEngine.UI;
-using Logger = Hkmp.Logging.Logger;
 
 namespace Hkmp.Menu;
 

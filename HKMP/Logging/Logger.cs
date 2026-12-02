@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-
 namespace Hkmp.Logging;
 
 internal static class Logger {
