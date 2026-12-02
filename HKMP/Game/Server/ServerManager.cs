@@ -795,7 +795,13 @@ internal abstract class ServerManager : IServerManager {
                 id,
                 playerData.CurrentScene,
                 otherId => {
-                    _netServer.GetUpdateManagerForClient(otherId)?.UpdatePlayerPosition(id, playerUpdate.Position);
+                    _netServer.GetUpdateManagerForClient(otherId)?.UpdatePlayerPosition(
+                        id,
+                        playerUpdate.Position,
+                        playerUpdate.UpdateTypes.Contains(PlayerUpdateType.Lift) ? playerUpdate.LiftId : null,
+                        playerUpdate.LiftContact,
+                        playerUpdate.LiftOffset
+                    );
                 }
             );
         }

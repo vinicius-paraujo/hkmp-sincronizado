@@ -57,4 +57,11 @@
 <Compile Include="../HKMP/Networking/Packet/Data/HostTransfer.cs" Link="Production/HostTransfer.cs" />
 <Compile Include="../HKMP/Networking/Packet/Data/EntityLife.cs" Link="Production/EntityLife.cs" />
 <Compile Include="../HKMP/Networking/Packet/Data/EntityDeathData.cs" Link="Production/EntityDeathData.cs" />
+<Compile Include="../HKMP/Networking/Packet/Data/GenericClientData.cs" Link="Production/GenericClientData.cs" />
+<Compile Include="../HKMP/Networking/Packet/Data/PlayerUpdate.cs" Link="Production/PlayerUpdate.cs" />
+<Compile Include="../HKMP/Game/Client/Lifts/LiftSupport.cs" Link="Production/LiftSupport.cs" />
+<Compile Include="../HKMP/Game/Client/Lifts/LiftContact.cs" Link="Production/LiftContact.cs" />
+<Compile Include="../HKMP/Game/Client/Lifts/LiftCalls.cs" Link="Production/LiftCalls.cs" />
+<Compile Include="../HKMP/Game/Client/Lifts/LiftFloors.cs" Link="Production/LiftFloors.cs" />
+<Compile Include="../HKMP/Game/Client/Lifts/LiftPlacement.cs" Link="Production/LiftPlacement.cs" />
 </ItemGroup></Project>

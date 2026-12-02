@@ -76,9 +76,9 @@ internal partial class Entity {
             BodyLooks.Of(Object.Host).ApplyTo(Object.Client, exact: true, AllowClientAnimation);
             CopyInvincibility(Object.Host, Object.Client);
             if (!_model.KeepsOriginalOn) MachineKeepingSwitch.SetActive(Object.Host, false);
-            Object.Client.SetActive(hostActive);
+            SetObjectActive(Object.Client, hostActive);
         } else if (Object.Host != null && !_model.KeepsOriginalOn) {
-            Object.Host.SetActive(false);
+            SwitchOff(Object.Host);
         }
     }
 
@@ -234,8 +234,8 @@ internal partial class Entity {
         // enemies, which have health, are taken over like any other.
         if (SpawnedDuringPlay && Object.Host != null && Object.Host.GetComponent<HealthManager>() == null) {
             Logger.Info($"  Spawned entity ({Id}, {Type}) ended at the handover");
-            Object.Host.SetActive(false);
-            Object.Client?.SetActive(false);
+            SwitchOff(Object.Host);
+            SwitchOff(Object.Client);
             SwitchToHostRole();
 
             _lastIsActive = false;
@@ -246,7 +246,7 @@ internal partial class Entity {
         // If the client object is null, we don't have to care about doing anything for the host object anymore
         if (Object.Client == null) {
             if (Object.Host != null) {
-                Object.Host.SetActive(false);
+                SwitchOff(Object.Host);
             }
 
             SwitchToHostRole();
@@ -257,7 +257,7 @@ internal partial class Entity {
         // The host object can be destroyed while the client object still exists, for example when a battle
         // scene destroys its enemies on the previous scene host. There is nothing left to hand over then.
         if (Object.Host == null) {
-            Object.Client.SetActive(false);
+            SwitchOff(Object.Client);
             SwitchToHostRole();
             Logger.Debug("  Host object null, disabling client object and returning");
             return true;
@@ -300,10 +300,10 @@ internal partial class Entity {
         }
 
         if (Object.Client != null) {
-            Object.Client.SetActive(false);
+            SwitchOff(Object.Client);
         }
 
-        Object.Host.SetActive(false);
+        SwitchOff(Object.Host);
         AdoptHostRole();
         health.AdoptDeath();
         Logger.Info($"  Entity ({Id}, {Type}) was taken over dead");
@@ -389,7 +389,7 @@ internal partial class Entity {
         var clientHealth = Object.Client.GetComponent<HealthManager>();
         var clientActive = HandoverActivity.OriginalActive(_bodyState?.Shown, _bodyState?.Alive, Object.Client.activeSelf,
             clientHealth != null && clientHealth.GetIsDead());
-        Object.Client.SetActive(false);
+        SwitchOff(Object.Client);
         MachineKeepingSwitch.SetActive(Object.Host, clientActive);
 
         Logger.Debug($"  Set Active of host object to: {clientActive}, disabling client object");

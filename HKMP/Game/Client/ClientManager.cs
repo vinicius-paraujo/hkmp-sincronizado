@@ -990,6 +990,7 @@ internal class ClientManager : IClientManager {
         var id = data.Id;
 
         Logger.Info($"Player {id} left scene");
+        _entityManager.Lifts.Forget(id);
 
         if (!_playerData.TryGetValue(id, out var playerData)) {
             Logger.Info($"Could not find player data for player with ID {id}");
@@ -1026,7 +1027,17 @@ internal class ClientManager : IClientManager {
     private void OnPlayerUpdate(PlayerUpdate playerUpdate) {
         // Update the values of the player objects in the packet
         if (playerUpdate.UpdateTypes.Contains(PlayerUpdateType.Position)) {
-            _playerManager.UpdatePosition(playerUpdate.Id, playerUpdate.Position);
+            ushort? liftId = playerUpdate.UpdateTypes.Contains(PlayerUpdateType.Lift) ? playerUpdate.LiftId : null;
+            _playerManager.UpdatePosition(
+                playerUpdate.Id,
+                playerUpdate.Position,
+                liftId,
+                playerUpdate.LiftContact,
+                liftId.HasValue ? _entityManager.Lifts.Shown(liftId.Value) : null,
+                playerUpdate.LiftOffset
+            );
+            // Where this game runs the room, the lifts answer this player as they answer this game's knight.
+            _entityManager.Lifts.Answer(playerUpdate.Id, liftId, playerUpdate.LiftContact);
         }
 
         if (playerUpdate.UpdateTypes.Contains(PlayerUpdateType.Scale)) {
@@ -1334,13 +1345,30 @@ internal class ClientManager : IClientManager {
 
         var heroTransform = HeroController.instance.transform;
 
+        // Every frame, since the lifts answer the other players as they move: a lift at rest goes to the floor where
+        // the players are, and the knight's place on a lift goes with his position.
+        var onLift = _entityManager.Lifts.Update(
+            self.GetComponent<Collider2D>(),
+            _playerManager.HeightsInScene(),
+            out var liftId,
+            out var liftOffset,
+            out var liftContact
+        );
+
         var newPosition = heroTransform.position;
         // If the position changed since last check
         if (newPosition != _lastPosition) {
             // Update the last position, since it changed
             _lastPosition = newPosition;
 
-            _netClient.UpdateManager.UpdatePlayerPosition(new Vector2(newPosition.x, newPosition.y));
+            // On a lift, the offset from it goes too: the others place this body on their own copy of the lift. Under
+            // one, the scene host's lift comes down for it.
+            _netClient.UpdateManager.UpdatePlayerPosition(
+                new Vector2(newPosition.x, newPosition.y),
+                onLift ? liftId : null,
+                liftContact,
+                new Vector2(liftOffset.x, liftOffset.y)
+            );
         }
 
         var newScale = heroTransform.localScale;

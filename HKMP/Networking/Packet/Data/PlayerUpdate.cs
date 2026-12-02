@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Hkmp.Game.Client.Lifts;
 using Hkmp.Math;
 
 namespace Hkmp.Networking.Packet.Data;
@@ -17,6 +18,22 @@ internal class PlayerUpdate : GenericClientData {
     /// The position of the player.
     /// </summary>
     public Vector2 Position { get; set; } = Vector2.Zero;
+
+    /// <summary>
+    /// The entity ID of the lift the player stands on, sent with the position while <see cref="PlayerUpdateType.Lift"/>
+    /// is set. A position without it means the player stands on no lift.
+    /// </summary>
+    public ushort LiftId { get; set; }
+
+    /// <summary>
+    /// How the player's body meets the lift with <see cref="LiftId"/>.
+    /// </summary>
+    public LiftContact LiftContact { get; set; }
+
+    /// <summary>
+    /// The player's position relative to the lift with <see cref="LiftId"/>.
+    /// </summary>
+    public Vector2 LiftOffset { get; set; } = Vector2.Zero;
 
     /// <summary>
     /// The scale of the player.
@@ -70,6 +87,12 @@ internal class PlayerUpdate : GenericClientData {
         // Conditionally write the position, scale, map position and animation info
         if (UpdateTypes.Contains(PlayerUpdateType.Position)) {
             packet.Write(Position);
+        }
+
+        if (UpdateTypes.Contains(PlayerUpdateType.Lift)) {
+            packet.Write(LiftId);
+            packet.Write((byte) LiftContact);
+            packet.Write(LiftOffset);
         }
 
         if (UpdateTypes.Contains(PlayerUpdateType.Scale)) {
@@ -156,6 +179,12 @@ internal class PlayerUpdate : GenericClientData {
             Position = packet.ReadVector2();
         }
 
+        if (UpdateTypes.Contains(PlayerUpdateType.Lift)) {
+            LiftId = packet.ReadUShort();
+            LiftContact = (LiftContact) packet.ReadByte();
+            LiftOffset = packet.ReadVector2();
+        }
+
         if (UpdateTypes.Contains(PlayerUpdateType.Scale)) {
             Scale = packet.ReadBool();
         }
@@ -216,6 +245,7 @@ internal enum PlayerUpdateType {
     Scale,
     MapPosition,
     Animation,
+    Lift,
 }
 
 /// <summary>

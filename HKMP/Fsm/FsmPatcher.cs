@@ -1,3 +1,4 @@
+using Hkmp.Game.Client.Lifts;
 using Hkmp.Util;
 using HutongGames.PlayMaker.Actions;
 using Logger = Hkmp.Logging.Logger;
@@ -50,6 +51,12 @@ internal class FsmPatcher {
             if (boolTestAction != null) {
                 self.RemoveAction("Check If Nail", 0);
             }
+        }
+
+        // A two-stop lift goes to the floor its knight is on; in a room with several players it would follow only the
+        // scene host's knight, so the lift's floors are decided for all the players by the lifts of the room instead.
+        if (LiftMachine.IsTwoStopLift(self)) {
+            LiftMachine.StopFollowingTheKnight(self);
         }
 
         // Patch Switch Control FSMs to ignore the range requirements to allow remote players from hitting them

@@ -2,6 +2,7 @@ using System;
 using Hkmp.Animation;
 using Hkmp.Game;
 using Hkmp.Game.Client.Entity;
+using Hkmp.Game.Client.Lifts;
 using Hkmp.Game.Settings;
 using Hkmp.Math;
 using Hkmp.Networking.Packet.Data;
@@ -100,11 +101,28 @@ internal class ClientUpdateManager : UdpUpdateManager<ServerUpdatePacket, Server
     /// Update the player position in the current packet.
     /// </summary>
     /// <param name="position">Vector2 representing the new position.</param>
-    public void UpdatePlayerPosition(Vector2 position) {
+    /// <param name="liftId">The entity ID of the lift the player stands on or waits under, or null if none.</param>
+    /// <param name="liftContact">How the player's body meets that lift.</param>
+    /// <param name="liftOffset">The player's position relative to that lift.</param>
+    public void UpdatePlayerPosition(
+        Vector2 position,
+        ushort? liftId = null,
+        LiftContact liftContact = LiftContact.On,
+        Vector2 liftOffset = default
+    ) {
         lock (Lock) {
             var playerUpdate = FindOrCreatePlayerUpdate();
             playerUpdate.UpdateTypes.Add(PlayerUpdateType.Position);
             playerUpdate.Position = position;
+            // The latest position decides: one taken off the lift in the same packet must not keep the lift.
+            if (liftId.HasValue) {
+                playerUpdate.UpdateTypes.Add(PlayerUpdateType.Lift);
+                playerUpdate.LiftId = liftId.Value;
+                playerUpdate.LiftContact = liftContact;
+                playerUpdate.LiftOffset = liftOffset;
+            } else {
+                playerUpdate.UpdateTypes.Remove(PlayerUpdateType.Lift);
+            }
         }
     }
 

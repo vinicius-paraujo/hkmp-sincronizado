@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Hkmp.Fsm;
+using Hkmp.Game.Client.Lifts;
 using Hkmp.Game.Client.Skin;
 using Hkmp.Game.Settings;
 using Hkmp.Ui.Resources;
@@ -218,22 +219,75 @@ internal class PlayerManager {
     }
 
     /// <summary>
+    /// The heights of the other players' bodies in this room.
+    /// </summary>
+    public IEnumerable<float> HeightsInScene() {
+        foreach (var playerData in _playerData.Values) {
+            if (playerData.IsInLocalScene && playerData.PlayerContainer != null) {
+                yield return playerData.PlayerContainer.transform.position.y;
+            }
+        }
+    }
+
+    /// <summary>
+    /// How each player's body was last placed, to log only the changes.
+    /// </summary>
+
+    /// <summary>
     /// Update the position of a player with the given position.
     /// </summary>
     /// <param name="id">The ID of the player.</param>
     /// <param name="position">The new position of the player.</param>
-    public void UpdatePosition(ushort id, Vector2 position) {
+    /// <param name="liftId">The entity ID of the lift the player stands on or waits under, or null if none.</param>
+    /// <param name="liftContact">How the player's body meets that lift.</param>
+    /// <param name="lift">That lift as this game shows it, or null if this game shows no such lift.</param>
+    /// <param name="liftOffset">The player's position relative to that lift.</param>
+    public void UpdatePosition(
+        ushort id,
+        Vector2 position,
+        ushort? liftId = null,
+        LiftContact liftContact = LiftContact.On,
+        Transform lift = null,
+        Vector2 liftOffset = default
+    ) {
         if (!_playerData.TryGetValue(id, out var playerData) || !playerData.IsInLocalScene) {
-            // Logger.Info($"Tried to update position for ID {id} while player data did not exists");
             return;
         }
 
         var playerContainer = playerData.PlayerContainer;
-        if (playerContainer) {
-            var unityPosition = new Vector3(position.X, position.Y);
-
-            playerContainer.GetComponent<PositionInterpolation>().SetNewPosition(unityPosition);
+        if (!playerContainer) {
+            return;
         }
+
+        var unityPosition = new Vector3(position.X, position.Y);
+        // The body's own position is always handed on, so a body let go of a lift goes on from where the player is.
+        playerContainer.GetComponent<PositionInterpolation>().SetNewPosition(unityPosition);
+
+        var rider = playerContainer.GetComponent<LiftRider>() ?? playerContainer.AddComponent<LiftRider>();
+        if (!liftId.HasValue) {
+            rider.Leave();
+            return;
+        }
+
+        if (liftContact != LiftContact.On) {
+            rider.Leave();
+            return;
+        }
+
+        if (lift == null) {
+            rider.Leave();
+            return;
+        }
+
+        var offset = new UnityEngine.Vector2(liftOffset.X, liftOffset.Y);
+        var onLift = (UnityEngine.Vector2) lift.position + offset;
+        var distance = Vector3.Distance(onLift, unityPosition);
+        if (!LiftPlacement.Rides(rider.RidesOn(lift), distance)) {
+            rider.Leave();
+            return;
+        }
+
+        rider.Ride(lift, offset);
     }
 
     /// <summary>
@@ -313,6 +367,7 @@ internal class PlayerManager {
     /// </summary>
     /// <param name="id">The ID of the player.</param>
     public void RecyclePlayer(ushort id) {
+        // The body leaves this room, so its next placement is logged whatever it is.
         if (!_playerData.TryGetValue(id, out var playerData)) {
             Logger.Debug($"Tried to recycle player that does not exists for ID {id}");
             return;

@@ -298,8 +298,8 @@ internal partial class Entity {
         
         EntityDeathEffects.RemoveFromReplica(Type, Object.Client, $"({Id}, {Type})");
 
-        if (!_model.KeepsOriginalOn) Object.Host.SetActive(false);
-        Object.Client.SetActive(false);
+        if (!_model.KeepsOriginalOn) SwitchOff(Object.Host);
+        SwitchOff(Object.Client);
         
         GodhomeBossDeath.Register(Object.Host, Object.Client, $"({Id}, {Type})");
         
@@ -587,8 +587,26 @@ internal partial class Entity {
         if (hostObjectActive && !_model.KeepsOriginalOn) {
             Logger.Info($"Entity '{Object.Host.name}' host object became active, but scene host is not determined yet, re-disabling for now");
             _originalIsActive = true;
-            Object.Host.SetActive(false);
+            SwitchOff(Object.Host);
         }
+    }
+
+    /// <summary>
+    /// Switches off one of the entity's objects, letting this game's knight go first if he stands inside it.
+    /// </summary>
+    private void SwitchOff(GameObject obj) {
+        if (obj == null) return;
+        HeroRelease.From(obj);
+        obj.SetActive(false);
+    }
+
+    /// <summary>
+    /// Switches one of the entity's objects on or off, letting this game's knight go first if it is switched off with
+    /// him inside.
+    /// </summary>
+    private void SetObjectActive(GameObject obj, bool active) {
+        if (active) obj.SetActive(true);
+        else SwitchOff(obj);
     }
 
     /// <summary>
@@ -597,7 +615,7 @@ internal partial class Entity {
     private void KeepOriginalOff(bool hostObjectActive) {
         if (hostObjectActive && !_model.KeepsOriginalOn) {
             Logger.Info($"Entity '{Object.Host.name}' host object became active, re-disabling");
-            Object.Host.SetActive(false);
+            SwitchOff(Object.Host);
         }
     }
 
@@ -653,7 +671,7 @@ internal partial class Entity {
             return;
         }
 
-        Object.Host.SetActive(_originalIsActive);
+        SetObjectActive(Object.Host, _originalIsActive);
         // An active original runs its own initialization states, as in a game without other players.
         _originalInitialized = Object.Host.activeInHierarchy;
 

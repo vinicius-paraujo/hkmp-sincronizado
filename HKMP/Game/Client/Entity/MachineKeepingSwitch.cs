@@ -19,6 +19,7 @@ internal static class MachineKeepingSwitch {
             .ToList();
         var restarts = machines.Select(machine => machine.Fsm.RestartOnEnable).ToList();
         foreach (var machine in machines) machine.Fsm.RestartOnEnable = false;
+        if (!active) HeroRelease.From(obj);
         try {
             obj.SetActive(active);
         } finally {

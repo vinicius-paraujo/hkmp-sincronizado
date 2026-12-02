@@ -196,7 +196,7 @@ internal partial class Entity {
         _detached = state.Detached;
         MatchHierarchy(Object.Client, _declaredReplicaParent, _detached);
 
-        Object.Client.SetActive(state.Visible);
+        SetObjectActive(Object.Client, state.Visible);
         var collider = Object.Client.GetComponent<Collider2D>();
         if (collider != null) collider.enabled = state.Collider;
         var renderer = Object.Client.GetComponent<MeshRenderer>();
@@ -224,7 +224,7 @@ internal partial class Entity {
         if (active && _bodyState != null && !_bodyState.Visible) active = false;
         if (Object.Client != null) {
             Logger.Debug($"Entity '{Object.Client.name}' received active: {active}");
-            Object.Client.SetActive(active);
+            SetObjectActive(Object.Client, active);
         } else {
             Logger.Warn($"Entity ({Id}, {Type}) could not update active, because client object is null");
         }

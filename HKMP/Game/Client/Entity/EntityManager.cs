@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Hkmp.Game.Client.Entity.Action;
 using Hkmp.Game.Client.Entity.Component;
+using Hkmp.Game.Client.Lifts;
 using Hkmp.Networking.Client;
 using Hkmp.Networking.Packet.Data;
 using Hkmp.Util;
@@ -58,6 +59,7 @@ internal class EntityManager {
     public EntityManager(NetClient netClient) {
         _netClient = netClient;
         _entities = new Dictionary<ushort, Entity>();
+        Lifts = new RoomLifts(LiftsOfRoom, () => IsSceneHost);
         _receivedUpdates = new Queue<BaseEntityUpdate>();
 
         // Every reliable update this client sends carries the life its entity is in
@@ -228,6 +230,15 @@ internal class EntityManager {
 
         ForEachEntity(entity => entity.MakeClient(), "Could not make {0} a client entity");
     }
+
+    /// <summary>
+    /// The lifts of the room, as every player uses them.
+    /// </summary>
+    public RoomLifts Lifts { get; }
+
+    private IEnumerable<RoomLift> LiftsOfRoom() => _entities.Values
+        .Where(entity => entity.Type is EntityType.CityElevator or EntityType.StationLift)
+        .Select(entity => new RoomLift(entity.Id, entity.Object.Host, entity.Object.Client));
 
     /// <summary>
     /// Runs the action for every entity of the room, each on its own: one entity failing must not leave the remaining
@@ -525,6 +536,7 @@ internal class EntityManager {
 
         // Clear the list of entities and the queue of received updates that have not been applied yet
         _entities.Clear();
+        Lifts.Clear();
         _receivedUpdates.Clear();
         _knownDeaths.Clear();
 
