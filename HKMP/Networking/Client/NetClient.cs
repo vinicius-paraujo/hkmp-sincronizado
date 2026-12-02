@@ -56,16 +56,6 @@ internal class NetClient : INetClient, IClientConnectionPort {
     public event Action TimeoutEvent;
 
     /// <summary>
-    /// Event that is called when the server goes silent and the client starts taking its session back.
-    /// </summary>
-    public event Action StalledEvent;
-
-    /// <summary>
-    /// Event that is called when the silent connection answers again before it was replaced.
-    /// </summary>
-    public event Action ResumedEvent;
-
-    /// <summary>
     /// Event that is called when an attempt to take the session back replaces the silent connection, so everything
     /// tied to the old connection must be dropped before the server answers.
     /// </summary>
@@ -323,12 +313,6 @@ internal class NetClient : INetClient, IClientConnectionPort {
                     var released = _heldUpdates.Release(_packetManager.HandleClientUpdatePacket);
                     if (released > 0) Logger.Debug($"Handed over {released} update packets held until the handlers were registered");
                 }
-                break;
-            case ClientConnectionAction.BeginResuming:
-                StalledEvent?.Invoke();
-                break;
-            case ClientConnectionAction.EndResumingOnOldConnection:
-                ResumedEvent?.Invoke();
                 break;
         }
 

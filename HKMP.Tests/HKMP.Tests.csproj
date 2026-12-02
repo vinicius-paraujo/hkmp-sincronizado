@@ -14,6 +14,7 @@
 <Compile Include="../HKMP/Game/Client/Entity/KeptEvents.cs" Link="Production/KeptEvents.cs" />
 <Compile Include="../HKMP/Game/Client/Entity/HandoverSettled.cs" Link="Production/HandoverSettled.cs" />
 <Compile Include="../HKMP/Game/Client/Entity/HandoverCatchUp.cs" Link="Production/HandoverCatchUp.cs" />
+<Compile Include="../HKMP/Game/Client/Entity/SampleChange.cs" Link="Production/SampleChange.cs" />
 <Compile Include="../HKMP/Game/Client/Entity/LocalDivergence.cs" Link="Production/LocalDivergence.cs" />
 <Compile Include="../HKMP/Game/Client/Entity/FsmStateIndex.cs" Link="Production/FsmStateIndex.cs" />
 <Compile Include="../HKMP/Game/Client/Entity/EntityModel.cs" Link="Production/EntityModel.cs" />

@@ -603,7 +603,6 @@ internal abstract class ServerManager : IServerManager {
     /// <param name="playerData">The ServerPlayerData corresponding to the player.</param>
     private void OnClientEnterScene(ServerPlayerData playerData) {
         var enterSceneList = new List<ClientPlayerEnterScene>();
-        var alreadyPlayersInScene = false;
 
         // Edge case where the scene of the player is empty (uninitialized) and we don't want to match with other
         // uninitialized players. Otherwise, it causes issues where other parts of the player data for other players
@@ -638,8 +637,6 @@ internal abstract class ServerManager : IServerManager {
                 );
 
                 Logger.Debug($"Sending that {idPlayerDataPair.Key} is already in scene to {playerData.Id}");
-
-                alreadyPlayersInScene = true;
 
                 // Also send a packet to the client that switched scenes,
                 // notifying that these players are already in this new scene.

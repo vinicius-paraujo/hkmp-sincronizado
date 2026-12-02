@@ -286,7 +286,7 @@ internal class HealthManagerComponent : EntityComponent {
 
     /// <inheritdoc />
     public override void Update(EntityNetworkData data, bool alreadyInSceneUpdate) {
-        Logger.Info("Received health manager update");
+        Logger.Debug("Received health manager update");
 
         if (!IsControlled) {
             // The previous scene host's death of this entity can arrive after this client took it over; it died all

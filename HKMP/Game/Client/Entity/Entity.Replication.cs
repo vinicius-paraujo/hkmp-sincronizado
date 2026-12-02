@@ -284,7 +284,7 @@ internal partial class Entity {
                 var state = fsm.FsmStates[stateIndex];
                 var action = state.Actions[actionIndex];
                 
-                Logger.Info($"Received entity network data for FSM: {fsm.Fsm.Name}, {state.Name}, {actionIndex} ({action.GetType()})");
+                Logger.Debug($"Received entity network data for FSM: {fsm.Fsm.Name}, {state.Name}, {actionIndex} ({action.GetType()})");
 
                 EntityFsmActions.ApplyNetworkDataFromAction(data, action);
 

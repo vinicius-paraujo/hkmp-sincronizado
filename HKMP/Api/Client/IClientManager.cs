@@ -110,16 +110,6 @@ public interface IClientManager {
     event Action DisconnectEvent;
 
     /// <summary>
-    /// Event that is called when no update has arrived from the server for a few seconds while connected.
-    /// </summary>
-    event Action ConnectionStalledEvent;
-
-    /// <summary>
-    /// Event that is called when updates arrive again after <see cref="ConnectionStalledEvent"/>.
-    /// </summary>
-    event Action ConnectionResumedEvent;
-
-    /// <summary>
     /// Event that is called when another player connects to the server.
     /// </summary>
     event Action<IClientPlayer> PlayerConnectEvent;

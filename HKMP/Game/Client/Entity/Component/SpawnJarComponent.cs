@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using Hkmp.Game.Client.Entity.Action;
 using Hkmp.Networking.Client;

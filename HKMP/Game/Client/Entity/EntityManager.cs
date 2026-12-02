@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Hkmp.Game.Client.Entity.Action;
@@ -147,15 +147,8 @@ internal class EntityManager {
 
         IsSceneHost = true;
 
-        foreach (var entity in _entities.Values) {
-            // One failing entity must not leave every later one uninitialized, and inactive, for the whole room.
-            try {
-                entity.InitializeHost();
-            } catch (Exception e) {
-                Logger.Error($"Could not initialize entity ({entity.Id}, {entity.Type}): {e}");
-            }
-        }
-        
+        ForEachEntity(entity => entity.InitializeHost(), "Could not initialize {0}");
+
         IsSceneHostDetermined = true;
         
         CheckReceivedUpdates();
@@ -169,15 +162,8 @@ internal class EntityManager {
 
         IsSceneHost = false;
 
-        foreach (var entity in _entities.Values) {
-            // One failing entity must not leave every later one uninitialized, and inactive, for the whole room.
-            try {
-                entity.InitializeClient();
-            } catch (Exception e) {
-                Logger.Error($"Could not initialize entity ({entity.Id}, {entity.Type}): {e}");
-            }
-        }
-        
+        ForEachEntity(entity => entity.InitializeClient(), "Could not initialize {0}");
+
         IsSceneHostDetermined = true;
         
         CheckReceivedUpdates();
@@ -193,42 +179,17 @@ internal class EntityManager {
 
         // Before any original is switched on: switching one on can restart its machines, which can move other
         // entities, and those moves are the handover's, not this client's play.
-        foreach (var entity in _entities.Values) {
-            try {
-                entity.NoteMoveWhileFollowed();
-            } catch (Exception e) {
-                Logger.Error($"Could not check whether entity ({entity.Id}, {entity.Type}) moved here:\n{e}");
-            }
-        }
+        ForEachEntity(entity => entity.NoteMoveWhileFollowed(), "Could not check whether {0} moved here");
 
-        foreach (var entity in _entities.Values) {
-            // One entity failing must not leave the remaining ones, such as a boss, without a host.
-            try {
-                entity.MakeHost(_knownDeaths);
-            } catch (Exception e) {
-                Logger.Error($"Could not make entity ({entity.Id}, {entity.Type}) a host entity:\n{e}");
-            }
-        }
+        ForEachEntity(entity => entity.MakeHost(_knownDeaths), "Could not make {0} a host entity");
 
         // Only once every entity is prepared do their machines enter their states again, all in this frame: a
         // machine that reports to another one, such as a projectile to its boss, finds it ready.
-        foreach (var entity in _entities.Values) {
-            try {
-                entity.ReenterAfterHandover();
-            } catch (Exception e) {
-                Logger.Error($"Could not resume the machines of entity ({entity.Id}, {entity.Type}):\n{e}");
-            }
-        }
+        ForEachEntity(entity => entity.ReenterAfterHandover(), "Could not resume the machines of {0}");
 
         // Taking over one entity can switch off a group that holds others, such as an arena wave, so the groups
         // are only checked once every entity has been taken over.
-        foreach (var entity in _entities.Values) {
-            try {
-                entity.ShowParents();
-            } catch (Exception e) {
-                Logger.Error($"Could not show the parents of entity ({entity.Id}, {entity.Type}):\n{e}");
-            }
-        }
+        ForEachEntity(entity => entity.ShowParents(), "Could not show the parents of {0}");
 
         _keepShownUntil = Time.unscaledTime + KeepShownSeconds;
         MonoBehaviourUtil.Instance.OnUpdateEvent -= KeepShown;
@@ -244,13 +205,10 @@ internal class EntityManager {
 
     private void KeepShown() {
         var settled = Time.unscaledTime > _keepShownUntil || !IsSceneHost;
-        foreach (var entity in _entities.Values) {
-            try {
-                if (settled) entity.SettleAfterHandover();
-                else entity.KeepShown();
-            } catch (Exception e) {
-                Logger.Error($"Could not keep entity ({entity.Id}, {entity.Type}) shown:\n{e}");
-            }
+        if (settled) {
+            ForEachEntity(entity => entity.SettleAfterHandover(), "Could not settle {0} after the handover");
+        } else {
+            ForEachEntity(entity => entity.KeepShown(), "Could not keep {0} shown");
         }
 
         if (settled) MonoBehaviourUtil.Instance.OnUpdateEvent -= KeepShown;
@@ -266,22 +224,25 @@ internal class EntityManager {
 
         // Before any original is switched off: switching one off hides the entities inside it, whose bodies would
         // then be kept as hidden.
+        ForEachEntity(entity => entity.KeepLastBody(), "Could not keep the body of {0}");
+
+        ForEachEntity(entity => entity.MakeClient(), "Could not make {0} a client entity");
+    }
+
+    /// <summary>
+    /// Runs the action for every entity of the room, each on its own: one entity failing must not leave the remaining
+    /// ones, such as a boss, without their part of a change of role.
+    /// </summary>
+    /// <param name="action">What to do with each entity.</param>
+    /// <param name="failure">What could not be done, with {0} where the entity is named.</param>
+    private void ForEachEntity(Action<Entity> action, string failure) {
         foreach (var entity in _entities.Values) {
             try {
-                entity.KeepLastBody();
+                action(entity);
             } catch (Exception e) {
-                Logger.Error($"Could not keep the body of entity ({entity.Id}, {entity.Type}):\n{e}");
+                Logger.Error($"{string.Format(failure, $"entity ({entity.Id}, {entity.Type})")}:\n{e}");
             }
         }
-
-        foreach (var entity in _entities.Values) {
-            try {
-                entity.MakeClient();
-            } catch (Exception e) {
-                Logger.Error($"Could not make entity ({entity.Id}, {entity.Type}) a client entity:\n{e}");
-            }
-        }
-
     }
 
     /// <summary>

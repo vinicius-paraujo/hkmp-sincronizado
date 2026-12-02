@@ -38,11 +38,7 @@ internal partial class Entity {
     private void PrepareCatchUp() {
         _catchesUp = new bool[_fsms.Host.Count];
         if (Object.Host == null) {
-            SwitchRole(host: true);
-            foreach (var component in _components.Values) {
-                component.IsControlled = false;
-            }
-
+            SwitchToHostRole();
             return;
         }
 

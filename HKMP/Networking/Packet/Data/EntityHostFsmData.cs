@@ -55,10 +55,6 @@ internal class EntityHostFsmData {
     }
 
     /// <summary>
-    /// Merges the data from the given data class into the current one.
-    /// </summary>
-    /// <param name="otherData">The other <see cref="EntityHostFsmData"/> instance.</param>
-    /// <summary>
     /// Copies this data, holding its lock so a concurrent <see cref="MergeData"/> under the same lock cannot
     /// change it halfway.
     /// </summary>
@@ -72,6 +68,10 @@ internal class EntityHostFsmData {
         return copy;
     }
 
+    /// <summary>
+    /// Merges the data from the given data class into the current one.
+    /// </summary>
+    /// <param name="otherData">The other <see cref="EntityHostFsmData"/> instance.</param>
     public void MergeData(EntityHostFsmData otherData) {
         if (otherData.Types.Contains(Type.State)) {
             Types.Add(Type.State);

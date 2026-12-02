@@ -22,8 +22,8 @@ namespace Hkmp.Game.Client.Entity;
 /// </summary>
 internal partial class Entity {
     /// <summary>
-    /// Makes the entity a client entity again if the server moved the scene host role away from this player while
-    /// it was stalled. The client copy takes over where the host object was and follows the new host from then on.
+    /// Makes the entity a client entity again when the server gives the scene host role to another player, for
+    /// whatever reason. The client copy takes over where the host object was and follows the new host from then on.
     /// </summary>
     public void MakeClient() {
         Logger.Info($"Making entity ({Id}, {Type}) a client entity");
@@ -244,10 +244,7 @@ internal partial class Entity {
             Logger.Info($"  Spawned entity ({Id}, {Type}) ended at the handover");
             Object.Host.SetActive(false);
             Object.Client?.SetActive(false);
-            SwitchRole(host: true);
-            foreach (var component in _components.Values) {
-                component.IsControlled = false;
-            }
+            SwitchToHostRole();
 
             _lastIsActive = false;
             _netClient.UpdateManager.UpdateEntityIsActive(Id, false);
@@ -260,13 +257,8 @@ internal partial class Entity {
                 Object.Host.SetActive(false);
             }
 
-            SwitchRole(host: true);
-
-            foreach (var component in _components.Values) {
-                component.IsControlled = false;
-            }
-
-            Logger.Debug("  Client object null, enabling host object and returning");
+            SwitchToHostRole();
+            Logger.Debug("  Client object null, disabling host object and returning");
             return true;
         }
 
@@ -274,18 +266,24 @@ internal partial class Entity {
         // scene destroys its enemies on the previous scene host. There is nothing left to hand over then.
         if (Object.Host == null) {
             Object.Client.SetActive(false);
-
-            SwitchRole(host: true);
-
-            foreach (var component in _components.Values) {
-                component.IsControlled = false;
-            }
-
+            SwitchToHostRole();
             Logger.Debug("  Host object null, disabling client object and returning");
             return true;
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Enters the host role and stops every component from following the previous host, for an entity with nothing
+    /// left to take over.
+    /// </summary>
+    private void SwitchToHostRole() {
+        SwitchRole(host: true);
+
+        foreach (var component in _components.Values) {
+            component.IsControlled = false;
+        }
     }
 
     /// <summary>
@@ -324,7 +322,7 @@ internal partial class Entity {
     /// Places the original where the previous scene host last showed the entity, at the same scale.
     /// </summary>
     private void PlaceBody() {
-        var releasedHere = _releasedHere = Object.Host != null && HandoverActivity.ReleasedHere(
+        var releasedHere = _releasedHere = HandoverActivity.ReleasedHere(
             HandoverActivity.LastKnownCarried(_bodyState?.Carried, _carriedWhenHandedOver), IsCarried(Object.Host));
         if (releasedHere) {
             Logger.Info($"  Entity ({Id}, {Type}) was released here by its carrier, which the previous host had not " +
@@ -338,7 +336,7 @@ internal partial class Entity {
         _detached = _bodyState?.Detached ?? _detached;
         MatchHierarchy(Object.Host, _declaredParent, _detached);
 
-        if (Object.Host != null && !releasedHere && _movedWhileFollowed) {
+        if (!releasedHere && _movedWhileFollowed) {
             Logger.Info($"  Entity ({Id}, {Type}) was moved here while the replica stood in for it; it stays " +
                         "where this client's machines put it");
             releasedHere = true;

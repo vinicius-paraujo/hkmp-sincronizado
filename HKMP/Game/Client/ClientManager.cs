@@ -242,12 +242,6 @@ internal class ClientManager : IClientManager {
     public event Action DisconnectEvent;
 
     /// <inheritdoc />
-    public event Action ConnectionStalledEvent;
-
-    /// <inheritdoc />
-    public event Action ConnectionResumedEvent;
-
-    /// <inheritdoc />
     public event Action<ConnectionState> ConnectionStateChanged;
 
     /// <inheritdoc />
@@ -363,8 +357,6 @@ internal class ClientManager : IClientManager {
         // Register client connect and timeout handler
         _netClient.ConnectEvent += OnClientConnect;
         _netClient.TimeoutEvent += OnTimeout;
-        _netClient.StalledEvent += () => ConnectionStalledEvent?.Invoke();
-        _netClient.ResumedEvent += () => ConnectionResumedEvent?.Invoke();
         _netClient.TransportReplacedEvent += OnTransportReplaced;
         _netClient.StateChangedEvent += state => ConnectionStateChanged?.Invoke(state);
     }

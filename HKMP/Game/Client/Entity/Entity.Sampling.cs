@@ -5,9 +5,10 @@ using Logger = Hkmp.Logging.Logger;
 namespace Hkmp.Game.Client.Entity;
 
 /// <summary>
-/// Logs, once a second, how an enemy looks on this client: on the scene host what its original does, on the
+/// Samples, once a second, how an enemy looks on this client: on the scene host what its original does, on the
 /// others what the replica shows and which states the host last sent. Read side by side, the logs of two players
 /// show a divergence too short or too small for any warning, such as a body that hangs in the air between handovers.
+/// A sample is logged only when it differs from the last one logged, so an enemy that waits does not bury the rest.
 /// </summary>
 internal partial class Entity {
     /// <summary>How often an enemy is sampled, in seconds.</summary>
@@ -15,7 +16,9 @@ internal partial class Entity {
 
     private float _nextSampleAt;
 
-    /// <summary>Logs a sample of this enemy when one is due.</summary>
+    private readonly SampleChange _sampleChange = new();
+
+    /// <summary>Logs a sample of this enemy when one is due and it changed since the last one logged.</summary>
     private void Sample() {
         if (!_model.ResumesAtHandover || Time.unscaledTime < _nextSampleAt) {
             return;
@@ -31,6 +34,7 @@ internal partial class Entity {
         _nextSampleAt = Time.unscaledTime + SampleInterval;
 
         var rigidbody = body.GetComponent<Rigidbody2D>();
+        var velocity = rigidbody != null ? rigidbody.velocity : Vector2.zero;
         var motion = rigidbody != null ? $", velocity {rigidbody.velocity}, gravity {rigidbody.gravityScale}" : "";
         var animator = IsHost ? _animator.Host : _animator.Client;
         var clip = animator != null && animator.CurrentClip != null ? animator.CurrentClip.name : "none";
@@ -38,7 +42,14 @@ internal partial class Entity {
             ? string.Join(", ", _fsms.Host.Select(fsm => $"{fsm.Fsm.Name}={fsm.ActiveStateName}").ToArray())
             : string.Join(", ", _fsms.Host.Select((fsm, i) => $"{fsm.Fsm.Name}={_fsmSnapshots[i].CurrentState}").ToArray());
 
-        Logger.Info($"Sample ({Id}, {Type}) as {(IsHost ? "host" : "replica")}: at {(Vector2) body.transform.position}" +
+        var role = IsHost ? "host" : "replica";
+        var gravity = rigidbody != null ? rigidbody.gravityScale.ToString() : "none";
+        var position = (Vector2) body.transform.position;
+        if (!_sampleChange.Differs(position.x, position.y, velocity.x, velocity.y, $"{role}|{gravity}|{clip}|{states}")) {
+            return;
+        }
+
+        Logger.Info($"Sample ({Id}, {Type}) as {role}: at {position}" +
                     $"{motion}, clip '{clip}', {(IsHost ? "states" : "host states")} {states}");
     }
 

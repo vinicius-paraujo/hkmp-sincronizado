@@ -13,6 +13,7 @@ namespace Hkmp.Networking.Client;
 /// authentication and checks server certificate.
 /// </summary>
 /// <param name="crypto">TlsCrypto instance for handling low-level cryptography.</param>
+/// <param name="handshakeTimeoutMillis">How long the DTLS handshake may take before it fails, in milliseconds.</param>
 internal class ClientTlsClient(TlsCrypto crypto, int handshakeTimeoutMillis) : AbstractTlsClient(crypto) {
     /// <summary>
     /// List of supported cipher suites on the client-side.

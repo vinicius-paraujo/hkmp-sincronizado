@@ -1,6 +1,8 @@
-# The server lifecycle is part of the server core and follows every rule as an error from its first line.
+# The network subsystem rewritten in this fork follows every rule as an error from its first line: the transport, the
+# server core with its sessions, room host assignment and lifecycle, the client connection, the hosting flow and the
+# timing. The rest of HKMP keeps the conventions of the repository root.
 
-[*.cs]
+[{Game/Client/Hosting,Game/Server/Core,Game/Server/Rooms,Game/Server/Sessions,Networking/Client/Connection,Networking/Server/Lifecycle,Networking/Server/Transport,Networking/Timing}/**.cs]
 max_line_length = 120
 
 # Layout. IDE0055 checks the whole layout below.
