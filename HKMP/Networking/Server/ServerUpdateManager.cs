@@ -20,7 +20,7 @@ internal class ServerUpdateManager : UdpUpdateManager<ClientUpdatePacket, Client
     /// </summary>
     /// <param name="timers">Creates the timers; on the server they run on its core.</param>
     /// <param name="timeouts">The deadlines of the connection.</param>
-    public ServerUpdateManager(IUpdateTimerFactory timers, ConnectionTimeouts timeouts) : base(timers, timeouts) {
+    public ServerUpdateManager(IUpdateTimerFactory timers, ConnectionTimeouts timeouts) : base(timers, timeouts, true) {
     }
 
     /// <summary>

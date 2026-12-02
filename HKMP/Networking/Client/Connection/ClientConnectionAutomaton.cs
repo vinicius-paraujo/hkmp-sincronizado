@@ -94,10 +94,17 @@ internal enum ClientConnectionAction
     /// <summary>Disarms the admission deadline and schedules the next attempt by the policy.</summary>
     ScheduleRetry,
 
-    /// <summary>Disarms the admission and give-up deadlines: the server took the session back.</summary>
+    /// <summary>
+    /// Disarms the admission and give-up deadlines: the server took the session back, and the reliable channel
+    /// goes on where the old connection left it.
+    /// </summary>
     Resume,
 
-    /// <summary>Disarms the admission and give-up deadlines: the server opened a new session instead.</summary>
+    /// <summary>
+    /// Disarms the admission and give-up deadlines: the server opened a new session instead. The old session's
+    /// reliable channel was already dropped on the receive thread when the answer arrived, before any packet of the
+    /// new session could be confirmed, so this action finds a fresh channel.
+    /// </summary>
     Reenter,
 
     /// <summary>

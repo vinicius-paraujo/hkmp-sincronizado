@@ -304,6 +304,8 @@ internal class NetClient : INetClient, IClientConnectionPort {
         Logger.Info($"Connection: {previous} -> {transition.Next} ({transition.Action})");
 
         switch (transition.Action) {
+            // The game sees the same connection in all three; what differs is the reliable channel, which a resumption
+            // keeps and a re-entry drops, and that was settled on the receive thread when the answer arrived.
             case ClientConnectionAction.Admit:
             case ClientConnectionAction.Resume:
             case ClientConnectionAction.Reenter:

@@ -23,7 +23,7 @@ internal class ClientUpdateManager : UdpUpdateManager<ServerUpdatePacket, Server
     /// Creates the update manager with the given deadlines.
     /// </summary>
     /// <param name="timeouts">The deadlines.</param>
-    public ClientUpdateManager(Timing.ConnectionTimeouts timeouts) : base(Timing.SystemUpdateTimerFactory.Instance, timeouts) {
+    public ClientUpdateManager(Timing.ConnectionTimeouts timeouts) : base(Timing.SystemUpdateTimerFactory.Instance, timeouts, false) {
     }
 
     /// <summary>

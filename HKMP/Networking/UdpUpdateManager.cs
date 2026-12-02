@@ -119,7 +119,8 @@ internal abstract class UdpUpdateManager<TOutgoing, TPacketId> : UdpUpdateManage
     private readonly IUpdateTimer _sendTimer;
 
     /// <summary>
-    /// Timer for keeping track of the connection timing out.
+    /// Timer for keeping track of the connection timing out. Only the server has one: on the client, the
+    /// connection's own deadlines decide when the server is gone.
     /// </summary>
     private readonly IUpdateTimer _heartBeatTimer;
 
@@ -160,7 +161,8 @@ internal abstract class UdpUpdateManager<TOutgoing, TPacketId> : UdpUpdateManage
     public int AverageRtt => (int) System.Math.Round(_udpCongestionManager.AverageRtt);
 
     /// <summary>
-    /// Event that is called when the client times out.
+    /// Event that is called when the other side stays silent for the drop deadline. Raised only by an update
+    /// manager constructed to watch for drops.
     /// </summary>
     public event Action TimeoutEvent;
 
@@ -177,7 +179,7 @@ internal abstract class UdpUpdateManager<TOutgoing, TPacketId> : UdpUpdateManage
     /// <summary>
     /// Construct the update manager with timers on the thread pool.
     /// </summary>
-    protected UdpUpdateManager() : this(SystemUpdateTimerFactory.Instance, ConnectionTimeouts.Default) {
+    protected UdpUpdateManager() : this(SystemUpdateTimerFactory.Instance, ConnectionTimeouts.Default, false) {
     }
 
     /// <summary>
@@ -189,7 +191,8 @@ internal abstract class UdpUpdateManager<TOutgoing, TPacketId> : UdpUpdateManage
     /// stall for several seconds and then recover; the silence deadline is short enough that a stalled scene host is
     /// replaced before the room visibly freezes for the other players.
     /// </param>
-    protected UdpUpdateManager(IUpdateTimerFactory timers, ConnectionTimeouts timeouts) {
+    /// <param name="watchesDrop">Whether to raise <see cref="TimeoutEvent"/> at the drop deadline.</param>
+    protected UdpUpdateManager(IUpdateTimerFactory timers, ConnectionTimeouts timeouts, bool watchesDrop) {
         _udpCongestionManager = new UdpCongestionManager<TOutgoing, TPacketId>(this);
         Statistics.WatchSizes(() => _pendingResends.Count, () => _udpCongestionManager.Unconfirmed);
 
@@ -202,8 +205,10 @@ internal abstract class UdpUpdateManager<TOutgoing, TPacketId> : UdpUpdateManage
         _sendTimer = timers.Create(CurrentSendRate, true);
         _sendTimer.Elapsed += OnSendTimerElapsed;
 
-        _heartBeatTimer = timers.Create((int) timeouts.Drop.TotalMilliseconds, false);
-        _heartBeatTimer.Elapsed += OnHeartBeatTimerElapsed;
+        if (watchesDrop) {
+            _heartBeatTimer = timers.Create((int) timeouts.Drop.TotalMilliseconds, false);
+            _heartBeatTimer.Elapsed += OnHeartBeatTimerElapsed;
+        }
 
         _silenceTimer = timers.Create((int) timeouts.Silence.TotalMilliseconds, false);
         _silenceTimer.Elapsed += OnSilenceTimerElapsed;
@@ -311,7 +316,7 @@ internal abstract class UdpUpdateManager<TOutgoing, TPacketId> : UdpUpdateManage
     private void StartTimers() {
         _lastSendRate = CurrentSendRate;
         _sendTimer.Start();
-        _heartBeatTimer.Start();
+        _heartBeatTimer?.Start();
         _silenceTimer.Start();
 
         _isUpdating = true;
@@ -333,7 +338,7 @@ internal abstract class UdpUpdateManager<TOutgoing, TPacketId> : UdpUpdateManage
         CreateAndSendUpdatePacket();
 
         _sendTimer.Stop();
-        _heartBeatTimer.Stop();
+        _heartBeatTimer?.Stop();
         _silenceTimer.Stop();
         _silent = false;
     }
@@ -363,8 +368,8 @@ internal abstract class UdpUpdateManager<TOutgoing, TPacketId> : UdpUpdateManage
         }
 
         // Reset the heart beat timer, as we have received a packet and the connection is alive
-        _heartBeatTimer.Stop();
-        _heartBeatTimer.Start();
+        _heartBeatTimer?.Stop();
+        _heartBeatTimer?.Start();
         _silenceTimer.Stop();
         _silenceTimer.Start();
 
@@ -480,8 +485,9 @@ internal abstract class UdpUpdateManager<TOutgoing, TPacketId> : UdpUpdateManage
         if (packet.Length > PacketMtu) {
             var fragments = PacketFragments.Split(packet.ToArray(), _fragmentedPacketId++, PacketMtu);
             Statistics.CountFragmentedPacketSent(fragments.Count);
+            // Each fragment is already the datagram to send, so it goes out without passing through a packet.
             foreach (var fragment in fragments) {
-                SendPacket(new Packet.Packet(fragment));
+                SendDatagram(fragment);
             }
 
             return;
@@ -559,8 +565,9 @@ internal abstract class UdpUpdateManager<TOutgoing, TPacketId> : UdpUpdateManage
     /// Send the given packet over the corresponding medium.
     /// </summary>
     /// <param name="packet">The raw packet instance.</param>
-    private void SendPacket(Packet.Packet packet) {
-        var buffer = packet.ToArray();
+    private void SendPacket(Packet.Packet packet) => SendDatagram(packet.ToArray());
+
+    private void SendDatagram(byte[] buffer) {
         if (DtlsTransport != null) {
             Statistics.CountDatagramSent(buffer.Length);
         }
