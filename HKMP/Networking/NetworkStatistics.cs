@@ -115,6 +115,7 @@ internal sealed class NetworkStatistics {
     /// </summary>
     public IReadOnlyDictionary<string, long> SentBytesByKind => new Dictionary<string, long>(_sentBytesByKind);
 
+    /// <summary>Counts an update packet sent, with the bytes each kind of data took in it.</summary>
     public void CountPacketSent(IReadOnlyDictionary<string, int> bytesByKind) {
         Interlocked.Increment(ref _packetsSent);
         foreach (var pair in bytesByKind) {
@@ -122,41 +123,52 @@ internal sealed class NetworkStatistics {
         }
     }
 
+    /// <summary>Counts a datagram handed to DTLS.</summary>
     public void CountDatagramSent(int bytes) {
         Interlocked.Increment(ref _datagramsSent);
         Interlocked.Add(ref _bytesSent, bytes);
     }
 
+    /// <summary>Counts an update packet sent as the given number of fragments.</summary>
     public void CountFragmentedPacketSent(int fragments) {
         Interlocked.Increment(ref _fragmentedPacketsSent);
         Interlocked.Add(ref _fragmentsSent, fragments);
     }
 
+    /// <summary>Counts a datagram that DTLS delivered.</summary>
     public void CountDatagramReceived(int bytes) {
         Interlocked.Increment(ref _datagramsReceived);
         Interlocked.Add(ref _bytesReceived, bytes);
     }
 
+    /// <summary>Counts an update packet read, and whether it was a duplicate or arrived late.</summary>
     public void CountPacketReceived(bool duplicate, bool late) {
         Interlocked.Increment(ref _packetsReceived);
         if (duplicate) Interlocked.Increment(ref _duplicatePackets);
         if (late) Interlocked.Increment(ref _latePackets);
     }
 
+    /// <summary>Counts a sent update packet as lost, and whether it carried reliable data.</summary>
     public void CountPacketLost(bool reliable) {
         Interlocked.Increment(ref _packetsLost);
         if (reliable) Interlocked.Increment(ref _reliablePacketsLost);
     }
 
+    /// <summary>Counts the confirmation of a packet already counted as lost.</summary>
     public void CountLostPacketConfirmed() => Interlocked.Increment(ref _lostPacketsConfirmedLate);
 
+    /// <summary>Counts the reliable data of a lost packet written into an outgoing packet again.</summary>
     public void CountResentData() => Interlocked.Increment(ref _resentData);
 
+    /// <summary>Counts received resends that were dropped because their data had already arrived.</summary>
     public void CountResentDataDropped(int count) => Interlocked.Add(ref _resentDataDropped, count);
 
+    /// <summary>Counts a packet put back together from its fragments.</summary>
     public void CountFragmentedPacketReassembled() => Interlocked.Increment(ref _fragmentedPacketsReassembled);
 
+    /// <summary>Counts packets dropped because a fragment did not arrive in time.</summary>
     public void CountFragmentedPacketsExpired(int count) => Interlocked.Add(ref _fragmentedPacketsExpired, count);
 
+    /// <summary>Counts an incomplete packet dropped to make room.</summary>
     public void CountFragmentedPacketEvicted() => Interlocked.Increment(ref _fragmentedPacketsEvicted);
 }

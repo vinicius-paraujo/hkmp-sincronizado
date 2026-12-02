@@ -238,9 +238,6 @@ internal class UdpCongestionManager<TOutgoing, TPacketId>
     }
 
     /// <summary>
-    /// Forget the packets of the previous connection.
-    /// </summary>
-    /// <summary>
     /// The connection that carried the sent packets is gone: the reliable data of each packet not confirmed yet goes
     /// to be resent on the next connection, and the packets are forgotten, since no acknowledgement for them can come
     /// through the new one in time to measure anything.
@@ -257,6 +254,10 @@ internal class UdpCongestionManager<TOutgoing, TPacketId>
         _newestAck = -1;
     }
 
+    /// <summary>
+    /// Forget the sent packets without handing their reliable data over, for a channel whose data is dropped or was
+    /// handed over already, and wait again for the first packet from the other side.
+    /// </summary>
     public void Reset() {
         _sentQueue.Clear();
         _newestAck = -1;

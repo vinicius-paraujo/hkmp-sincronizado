@@ -28,6 +28,9 @@ internal static class WrittenSizeSink {
         _kind = kind;
     }
 
+    /// <summary>
+    /// Stop measuring: what is written from now on reports nothing.
+    /// </summary>
     public static void End() {
         _sizes = null;
         _kind = null;

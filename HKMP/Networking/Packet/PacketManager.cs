@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using Hkmp.Networking.Client.Connection;
 using Hkmp.Logging;
+using Hkmp.Networking.Client.Connection;
 using Hkmp.Networking.Packet.Connection;
 using Hkmp.Networking.Packet.Data;
 using Hkmp.Networking.Packet.Update;
@@ -882,7 +882,7 @@ internal class PacketManager {
     }
 
     /// <summary>
-    /// Handle received data and leftover data and store subsequent leftover data again.
+    /// Handle a received datagram: put split packets back together and read the packets in it.
     /// </summary>
     /// <param name="buffer">Byte array of the buffer containing received data. The entirety of the array does not
     /// necessarily contain received bytes. Rather, the first <paramref name="numReceived"/> bytes are received data.
@@ -900,18 +900,16 @@ internal class PacketManager {
             return new List<Packet>();
         }
 
-        // Bytes that do not form a whole packet are a damaged datagram: nothing that arrives later can complete them
-        byte[] incomplete = null;
-        return ByteArrayToPackets(readyData, ref incomplete);
+        return ByteArrayToPackets(readyData);
     }
 
     /// <summary>
-    /// Construct packets from the given array of bytes and store excess data in the given leftover array.
+    /// Construct packets from the given array of bytes. Bytes at the end that do not form a whole packet are a
+    /// damaged datagram, since nothing that arrives later can complete them, and are dropped.
     /// </summary>
     /// <param name="data">Byte array of data to construct packets from.</param>
-    /// <param name="leftover">The array that should be filled with leftover data.</param>
     /// <returns>A list of packets constructed from this data.</returns>
-    private static List<Packet> ByteArrayToPackets(byte[] data, ref byte[] leftover) {
+    private static List<Packet> ByteArrayToPackets(byte[] data) {
         var packets = new List<Packet>();
 
         // Keep track of current index in the data array
@@ -921,8 +919,7 @@ internal class PacketManager {
         do {
             // If there is still 2 bytes to read in the data, it represents the next packet's length
             var packetLength = 0;
-            var unreadDataLength = data.Length - readIndex;
-            if (unreadDataLength > 1) {
+            if (data.Length - readIndex > 1) {
                 packetLength = BitConverter.ToUInt16(data, readIndex);
                 readIndex += 2;
             }
@@ -932,17 +929,8 @@ internal class PacketManager {
                 break;
             }
 
-            // Check whether our given data array actually contains the same number of bytes as the packet length
+            // The rest of the data is shorter than the packet it announces
             if (data.Length - readIndex < packetLength) {
-                // There is not enough bytes in the data array to fill the requested packet with
-                // So we put everything, including the packet length ushort (2 bytes) into the leftover byte array
-                leftover = new byte[unreadDataLength];
-                for (var i = 0; i < unreadDataLength; i++) {
-                    // Make sure to index data 2 bytes earlier, since we incremented when we read the packet
-                    // length ushort
-                    leftover[i] = data[readIndex - 2 + i];
-                }
-
                 break;
             }
 

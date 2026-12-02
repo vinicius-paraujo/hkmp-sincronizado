@@ -48,7 +48,7 @@ public class ClientConnectionTests {
         yield return Row(ConnectionState.Resuming, ClientConnectionEvent.GiveUp, ConnectionState.Failed, ClientConnectionAction.CancelAndRecordFailure);
         yield return Row(ConnectionState.Resuming, ClientConnectionEvent.Ended, ConnectionState.Failed, ClientConnectionAction.CancelAndRecordFailure);
         yield return Row(ConnectionState.Resuming, ClientConnectionEvent.Leave, ConnectionState.Disconnected, ClientConnectionAction.CancelAndClose);
-        yield return Row(ConnectionState.Failed, ClientConnectionEvent.Leave, ConnectionState.Disconnected, ClientConnectionAction.Publish);
+        yield return Row(ConnectionState.Failed, ClientConnectionEvent.Leave, ConnectionState.Disconnected, ClientConnectionAction.AcknowledgeFailure);
     }
 
     [Theory]

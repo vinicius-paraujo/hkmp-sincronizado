@@ -12,6 +12,7 @@ namespace Hkmp.Networking;
 internal sealed class PendingResends<T> {
     private readonly List<Entry> _entries = new();
 
+    /// <summary>The number of lost packets waiting for confirmation.</summary>
     public int Count => _entries.Count;
 
     /// <summary>

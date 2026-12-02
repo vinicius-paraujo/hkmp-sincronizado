@@ -32,13 +32,6 @@ internal sealed class SystemUpdateTimer : IUpdateTimer
     }
 
     /// <inheritdoc />
-    public bool AutoReset
-    {
-        get => _timer.AutoReset;
-        set => _timer.AutoReset = value;
-    }
-
-    /// <inheritdoc />
     public void Start()
     {
         _timer.Stop();

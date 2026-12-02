@@ -11,6 +11,7 @@ internal sealed class CoreTimer : IUpdateTimer
 {
     private readonly ServerCore _core;
     private readonly object _sync = new();
+    private readonly bool _autoReset;
     private ScheduledTask _pending;
 
     /// <summary>
@@ -23,7 +24,7 @@ internal sealed class CoreTimer : IUpdateTimer
     {
         _core = core;
         Interval = interval;
-        AutoReset = autoReset;
+        _autoReset = autoReset;
     }
 
     /// <inheritdoc />
@@ -31,9 +32,6 @@ internal sealed class CoreTimer : IUpdateTimer
 
     /// <inheritdoc />
     public double Interval { get; set; }
-
-    /// <inheritdoc />
-    public bool AutoReset { get; set; }
 
     /// <inheritdoc />
     public void Start()
@@ -61,7 +59,7 @@ internal sealed class CoreTimer : IUpdateTimer
     {
         lock (_sync)
         {
-            _pending = AutoReset ? _core.Schedule(TimeSpan.FromMilliseconds(Interval), OnElapsed) : null;
+            _pending = _autoReset ? _core.Schedule(TimeSpan.FromMilliseconds(Interval), OnElapsed) : null;
         }
 
         Elapsed?.Invoke();

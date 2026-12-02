@@ -185,7 +185,7 @@ internal sealed class ClientConnection
     /// <summary>
     /// Fires the deadlines that passed. Runs after every drain of the mailbox.
     /// </summary>
-    public void Tick()
+    private void Tick()
     {
         TimeSpan now = _clock();
         if (_admissionDeadline is { } admission && now >= admission)
@@ -289,7 +289,7 @@ internal sealed class ClientConnection
                 CancelAttempt();
                 _port.Close();
                 break;
-            case ClientConnectionAction.Publish:
+            case ClientConnectionAction.AcknowledgeFailure:
                 Failure = null;
                 break;
         }

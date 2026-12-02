@@ -40,9 +40,16 @@ internal sealed class PacketFragments {
     /// </summary>
     public NetworkStatistics Statistics { get; } = new();
 
+    /// <summary>
+    /// Creates the reassembly of one sender's fragments, timed by the system clock.
+    /// </summary>
     public PacketFragments() : this(StopwatchMillis) {
     }
 
+    /// <summary>
+    /// Creates the reassembly of one sender's fragments, timed by the given clock.
+    /// </summary>
+    /// <param name="clock">The current time in milliseconds.</param>
     public PacketFragments(Func<long> clock) {
         _clock = clock;
     }

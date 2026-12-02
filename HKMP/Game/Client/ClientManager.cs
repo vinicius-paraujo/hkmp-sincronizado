@@ -149,12 +149,6 @@ internal class ClientManager : IClientManager {
     private string _username;
 
     /// <summary>
-    /// The address and port of the last server connected to, for reconnecting.
-    /// </summary>
-    private string _lastAddress;
-    private int _lastPort;
-
-    /// <summary>
     /// Whether the next accepted connection is a reconnect that must take over the server's save.
     /// </summary>
     private bool _resyncOnConnect;
@@ -560,8 +554,6 @@ internal class ClientManager : IClientManager {
 
         // Store username, so we know what to send the server if we are connected
         _username = username;
-        _lastAddress = address;
-        _lastPort = port;
 
         // Connect the network client
         _netClient.Connect(

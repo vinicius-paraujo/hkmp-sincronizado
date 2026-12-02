@@ -14,6 +14,11 @@ internal readonly record struct EntityLife(ushort EntityId, ushort Life);
 /// Writes and reads a list of entity lives, such as the entities of a room the server recorded as dead.
 /// </summary>
 internal static class EntityLifeList {
+    /// <summary>
+    /// Writes the count and each entity with its life; beyond the largest count, the rest is left out.
+    /// </summary>
+    /// <param name="packet">The packet to write to.</param>
+    /// <param name="lives">The lives to write.</param>
     public static void Write(IPacket packet, IReadOnlyList<EntityLife> lives) {
         var count = (ushort) System.Math.Min(lives.Count, ushort.MaxValue);
         packet.Write(count);
@@ -23,6 +28,11 @@ internal static class EntityLifeList {
         }
     }
 
+    /// <summary>
+    /// Reads a list written by <see cref="Write"/>.
+    /// </summary>
+    /// <param name="packet">The packet to read from.</param>
+    /// <returns>The lives that were written.</returns>
     public static List<EntityLife> Read(IPacket packet) {
         var count = packet.ReadUShort();
         var lives = new List<EntityLife>(count);

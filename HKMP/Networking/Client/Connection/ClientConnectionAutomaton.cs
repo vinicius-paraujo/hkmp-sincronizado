@@ -51,60 +51,66 @@ internal enum ClientConnectionEvent
 }
 
 /// <summary>
-/// What the connection does when a transition happens.
+/// What the connection does when a transition happens. Every transition is also raised as an event, whatever its
+/// action, so the actions only say what changes inside the connection and on the transport.
 /// </summary>
 internal enum ClientConnectionAction
 {
     /// <summary>Nothing.</summary>
     None,
 
-    /// <summary>Starts an attempt.</summary>
+    /// <summary>Starts a handshake on a new connection, counted as an attempt while resuming.</summary>
     StartAttempt,
 
-    /// <summary>Records the reason and publishes the state.</summary>
+    /// <summary>Records the reason and forgets the session token.</summary>
     RecordFailure,
 
-    /// <summary>Cancels the attempt and publishes the state.</summary>
+    /// <summary>Cancels the attempt and drops the deadlines.</summary>
     CancelAttempt,
 
     /// <summary>Sends the client's data through the new connection and arms the admission deadline.</summary>
     SendClientInfo,
 
-    /// <summary>Disarms the admission deadline, keeps the token and publishes the state.</summary>
+    /// <summary>Disarms the admission deadline and clears the last failure.</summary>
     Admit,
 
-    /// <summary>Closes the connection and records the reason.</summary>
+    /// <summary>
+    /// Disarms the admission deadline, closes the connection, records the reason and forgets the session token.
+    /// </summary>
     CloseAndRecordFailure,
 
-    /// <summary>Closes the connection and publishes the state.</summary>
+    /// <summary>Disarms the admission deadline and closes the connection.</summary>
     Close,
 
-    /// <summary>Tells the server the player leaves, closes the connection and publishes the state.</summary>
+    /// <summary>Tells the server the player leaves, closes the connection and forgets the session token.</summary>
     SendLeaveAndClose,
 
-    /// <summary>Publishes the state, schedules the first attempt by the policy and arms the give-up deadline.</summary>
+    /// <summary>Schedules the first attempt by the policy and arms the give-up deadline.</summary>
     BeginResuming,
 
-    /// <summary>Drops the scheduled attempt and the give-up deadline, and publishes the state.</summary>
+    /// <summary>Drops the scheduled attempt and the give-up deadline.</summary>
     EndResumingOnOldConnection,
 
-    /// <summary>Schedules the next attempt by the policy.</summary>
+    /// <summary>Disarms the admission deadline and schedules the next attempt by the policy.</summary>
     ScheduleRetry,
 
-    /// <summary>Keeps the new token, drops the give-up deadline and publishes the state.</summary>
+    /// <summary>Disarms the admission and give-up deadlines: the server took the session back.</summary>
     Resume,
 
-    /// <summary>Keeps the new token, drops the give-up deadline and publishes the state of a player entered anew.</summary>
+    /// <summary>Disarms the admission and give-up deadlines: the server opened a new session instead.</summary>
     Reenter,
 
-    /// <summary>Cancels the attempt, drops the deadlines and records the reason.</summary>
+    /// <summary>
+    /// Cancels the attempt, drops the deadlines, closes the connection, records the reason and forgets the session
+    /// token.
+    /// </summary>
     CancelAndRecordFailure,
 
-    /// <summary>Cancels the attempt, drops the deadlines, closes the connection and publishes the state.</summary>
+    /// <summary>Cancels the attempt, drops the deadlines and closes the connection.</summary>
     CancelAndClose,
 
-    /// <summary>Publishes the state.</summary>
-    Publish,
+    /// <summary>Clears the failure the player was shown.</summary>
+    AcknowledgeFailure,
 }
 
 /// <summary>
@@ -174,7 +180,7 @@ internal static class ClientConnectionAutomaton
             new(ConnectionState.Disconnected, ClientConnectionAction.CancelAndClose),
 
         [(ConnectionState.Failed, ClientConnectionEvent.Leave)] =
-            new(ConnectionState.Disconnected, ClientConnectionAction.Publish),
+            new(ConnectionState.Disconnected, ClientConnectionAction.AcknowledgeFailure),
     };
 
     /// <summary>

@@ -19,11 +19,6 @@ internal interface IUpdateTimer
     public double Interval { get; set; }
 
     /// <summary>
-    /// Whether the timer starts again by itself after each elapse.
-    /// </summary>
-    public bool AutoReset { get; set; }
-
-    /// <summary>
     /// Starts counting the interval from now. Starting a running timer restarts it.
     /// </summary>
     public void Start();

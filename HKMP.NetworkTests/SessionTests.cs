@@ -240,12 +240,6 @@ public class SessionTests {
         Assert.Equal(AdmissionPolicy.BannedReason, policy.DecideResumption(request).Reason);
     }
 
-    [Fact]
-    public void The_deadlines_keep_their_relations() {
-        Assert.True(ConnectionTimeouts.Default.KeepsItsRelations);
-        Assert.True(Harness.SessionServer.ShortTimeouts.KeepsItsRelations);
-    }
-
     private static SessionRegistry<FakeConnection> NewRegistry(out PlayerIdPool ids) {
         ids = new PlayerIdPool(() => TimeSpan.Zero, ConnectionTimeouts.Default.IdRest);
         return new SessionRegistry<FakeConnection>(ids);

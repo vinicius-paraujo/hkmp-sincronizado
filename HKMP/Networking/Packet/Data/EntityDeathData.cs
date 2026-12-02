@@ -27,6 +27,10 @@ internal sealed class EntityDeathData {
     /// <summary>Whether the killing hit ignored evasion.</summary>
     public bool IgnoreEvasion { get; set; }
 
+    /// <summary>
+    /// Writes the death into the entity's data.
+    /// </summary>
+    /// <param name="packet">The packet to write to.</param>
     public void WriteData(IPacket packet) {
         packet.Write((ushort) EntityType);
         packet.Write(EntityName);
@@ -39,6 +43,11 @@ internal sealed class EntityDeathData {
         packet.Write(IgnoreEvasion);
     }
 
+    /// <summary>
+    /// Reads a death written by <see cref="WriteData"/>.
+    /// </summary>
+    /// <param name="packet">The packet to read from.</param>
+    /// <returns>The death.</returns>
     public static EntityDeathData ReadData(IPacket packet) {
         var death = new EntityDeathData {
             EntityType = (EntityType) packet.ReadUShort(),
