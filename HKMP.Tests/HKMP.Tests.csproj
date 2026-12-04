@@ -8,6 +8,7 @@
 <Compile Include="../HKMP/Game/Client/Entity/BodyChildren.cs" Link="Production/BodyChildren.cs" />
 <Compile Include="../HKMP/Game/Client/Entity/LoosePartsRule.cs" Link="Production/LoosePartsRule.cs" />
 <Compile Include="../HKMP/Game/Client/Entity/WalkHeading.cs" Link="Production/WalkHeading.cs" />
+<Compile Include="../HKMP/Game/Client/AlertReachRule.cs" Link="Production/AlertReachRule.cs" />
 <Compile Include="../HKMP/Game/Client/Entity/RegisteredEntities.cs" Link="Production/RegisteredEntities.cs" />
 <Compile Include="../HKMP/Game/Client/Entity/HandoverPosition.cs" Link="Production/HandoverPosition.cs" />
 <Compile Include="../HKMP/Game/Client/Entity/HandoverActivity.cs" Link="Production/HandoverActivity.cs" />

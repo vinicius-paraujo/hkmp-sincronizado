@@ -55,6 +55,11 @@ internal class PlayerManager {
     private readonly SkinManager _skinManager;
 
     /// <summary>
+    /// Lets the other players' bodies enter enemies' alert ranges.
+    /// </summary>
+    private readonly AlertReach _alertReach;
+
+    /// <summary>
     /// Reference to the client player data dictionary (<see cref="ClientManager._playerData"/>)
     /// from <see cref="ClientManager"/>.
     /// </summary>
@@ -87,6 +92,7 @@ internal class PlayerManager {
         _serverSettings = serverSettings;
 
         _skinManager = new SkinManager();
+        _alertReach = new AlertReach(BodiesInScene);
 
         _playerData = playerData;
 
@@ -106,6 +112,7 @@ internal class PlayerManager {
     /// </summary>
     public void RegisterHooks() {
         _skinManager.RegisterHooks();
+        _alertReach.RegisterHooks();
         
         CustomHooks.HeroControllerStartAction += HeroControllerOnStart;
     }
@@ -115,6 +122,7 @@ internal class PlayerManager {
     /// </summary>
     public void DeregisterHooks() {
         _skinManager.DeregisterHooks();
+        _alertReach.DeregisterHooks();
         
         CustomHooks.HeroControllerStartAction -= HeroControllerOnStart;
     }
@@ -216,6 +224,17 @@ internal class PlayerManager {
         MakeUniqueSpriteAnimator(playerContainer.FindGameObjectInChildren(PlayerObjectPrefabName));
 
         return playerContainer;
+    }
+
+    /// <summary>
+    /// The colliders of the other players' bodies in this room.
+    /// </summary>
+    private IEnumerable<Collider2D> BodiesInScene() {
+        foreach (var playerData in _playerData.Values) {
+            if (playerData.IsInLocalScene && playerData.PlayerObject != null) {
+                yield return playerData.PlayerObject.GetComponent<Collider2D>();
+            }
+        }
     }
 
     /// <summary>
