@@ -24,6 +24,13 @@ internal class ServerPlayerData : IServerPlayer {
     /// <inheritdoc />
     public string CurrentScene { get; set; }
 
+    /// <summary>
+    /// The scene the player was in when its entry into the current one arrived before its leave of this one. Only
+    /// then is a leave of a scene other than the current one genuine; any other such leave names a scene the server
+    /// never saw the player in, as after entering again under a new id.
+    /// </summary>
+    public string UnleftScene { get; set; } = "";
+
     /// <inheritdoc />
     public Vector2 Position { get; set; } = Vector2.Zero;
 

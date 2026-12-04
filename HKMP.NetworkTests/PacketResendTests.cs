@@ -44,6 +44,20 @@ public class PacketResendTests {
         Assert.Empty(read.GetEarlierResentData());
     }
 
+    [Fact]
+    public void Resent_data_already_handled_is_left_out_when_the_packet_is_merged_after_the_drop() {
+        var lostPacket = new ServerUpdatePacket { Sequence = 1 };
+        lostPacket.SetSendingPacketData(ServerUpdatePacketId.ChatMessage, new ChatMessage { Message = "once" });
+        var current = new ServerUpdatePacket { Sequence = 2 };
+        current.SetLostReliableData(lostPacket);
+
+        var read = Reread(current);
+        Assert.False(read.CarriesOnly(new[] { ServerUpdatePacketId.Slice, ServerUpdatePacketId.SliceAck }));
+
+        Assert.Equal(1, read.DropDuplicateResendData(new System.Collections.Generic.Queue<ushort>(new ushort[] { 1 })));
+        Assert.False(read.GetPacketData().ContainsKey(ServerUpdatePacketId.ChatMessage));
+    }
+
     private static ServerUpdatePacket Transmit(
         IPacketData lost,
         IPacketData current,

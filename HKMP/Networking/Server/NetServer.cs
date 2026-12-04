@@ -414,12 +414,14 @@ internal class NetServer : INetServer {
                 continue;
             }
 
-            var packetData = serverUpdatePacket.GetPacketData();
-
             // Only what reaches its handler may be confirmed: before the registration there is no handler for the
             // game's data, so a packet with any is left unconfirmed, and the client sends its data again.
-            var delivered = client.IsRegistered || CarriesOnlyConnectionData(packetData);
+            var delivered = client.IsRegistered || CarriesOnlyConnectionData(serverUpdatePacket);
             client.UpdateManager.OnReceivePacket<ServerUpdatePacket, ServerUpdatePacketId>(serverUpdatePacket, delivered);
+
+            // Only now, with the resent data already handled dropped, is the data merged; merged earlier, it would
+            // reach its handler a second time.
+            var packetData = serverUpdatePacket.GetPacketData();
 
             // First process slice or slice ack data if it exists and pass it onto the chunk sender or chunk receiver
             if (packetData.TryGetValue(ServerUpdatePacketId.Slice, out var sliceData)) {
@@ -442,17 +444,10 @@ internal class NetServer : INetServer {
     /// <summary>
     /// Whether the packet carries nothing but the slices of the connection phase and their acknowledgements.
     /// </summary>
-    /// <param name="packetData">The data of the packet.</param>
+    /// <param name="packet">The packet.</param>
     /// <returns>True if nothing else is in it.</returns>
-    private static bool CarriesOnlyConnectionData(Dictionary<ServerUpdatePacketId, IPacketData> packetData) {
-        foreach (var id in packetData.Keys) {
-            if (id != ServerUpdatePacketId.Slice && id != ServerUpdatePacketId.SliceAck) {
-                return false;
-            }
-        }
-
-        return true;
-    }
+    private static bool CarriesOnlyConnectionData(ServerUpdatePacket packet) =>
+        packet.CarriesOnly(new[] { ServerUpdatePacketId.Slice, ServerUpdatePacketId.SliceAck });
 
     /// <summary>
     /// Callback method for when a connection request is received. A request with the token of a live session of

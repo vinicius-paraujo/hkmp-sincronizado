@@ -380,6 +380,10 @@ internal abstract class ServerManager : IServerManager {
             ServerUpdatePacketId.PlayerLeaveScene,
             OnClientLeaveScene
         );
+        _packetManager.RegisterServerUpdatePacketHandler<RoomDescriptionRequest>(
+            ServerUpdatePacketId.RoomDescriptionRequest,
+            OnRoomDescriptionRequest
+        );
         _packetManager.RegisterServerUpdatePacketHandler<PlayerUpdate>(
             ServerUpdatePacketId.PlayerUpdate,
             OnPlayerUpdate
@@ -437,6 +441,7 @@ internal abstract class ServerManager : IServerManager {
         
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.PlayerEnterScene);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.PlayerLeaveScene);
+        _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.RoomDescriptionRequest);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.PlayerUpdate);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.PlayerMapUpdate);
         _packetManager.DeregisterServerUpdatePacketHandler(ServerUpdatePacketId.PlayerDisconnect);
@@ -577,7 +582,8 @@ internal abstract class ServerManager : IServerManager {
 
         Logger.Info($"Received EnterScene data from ({id}, {playerData.Username}), new scene: {newSceneName}");
 
-        // Store it in their PlayerData object
+        // Store it in their PlayerData object; a scene not left yet is remembered so its late leave is still taken
+        playerData.UnleftScene = playerData.CurrentScene;
         playerData.CurrentScene = newSceneName;
         playerData.Position = playerEnterScene.Position;
         playerData.Scale = playerEnterScene.Scale;
@@ -596,7 +602,9 @@ internal abstract class ServerManager : IServerManager {
     /// Method that handles a player entering a scene.
     /// </summary>
     /// <param name="playerData">The ServerPlayerData corresponding to the player.</param>
-    private void OnClientEnterScene(ServerPlayerData playerData) {
+    /// <param name="announce">Whether the others in the room are told the player entered; not when the player only
+    /// asks for the description again.</param>
+    private void OnClientEnterScene(ServerPlayerData playerData, bool announce = true) {
         var enterSceneList = new List<ClientPlayerEnterScene>();
 
         // Edge case where the scene of the player is empty (uninitialized) and we don't want to match with other
@@ -619,17 +627,19 @@ internal abstract class ServerManager : IServerManager {
             // Send the packet to all clients on the new scene
             // to indicate that this client has entered their scene
             if (otherPlayerData.CurrentScene.Equals(playerData.CurrentScene)) {
-                Logger.Debug($"Sending EnterScene data to {idPlayerDataPair.Key}");
+                if (announce) {
+                    Logger.Debug($"Sending EnterScene data to {idPlayerDataPair.Key}");
 
-                _netServer.GetUpdateManagerForClient(idPlayerDataPair.Key)?.AddPlayerEnterSceneData(
-                    playerData.Id,
-                    playerData.Username,
-                    playerData.Position,
-                    playerData.Scale,
-                    playerData.Team,
-                    playerData.SkinId,
-                    playerData.AnimationId
-                );
+                    _netServer.GetUpdateManagerForClient(idPlayerDataPair.Key)?.AddPlayerEnterSceneData(
+                        playerData.Id,
+                        playerData.Username,
+                        playerData.Position,
+                        playerData.Scale,
+                        playerData.Team,
+                        playerData.SkinId,
+                        playerData.AnimationId
+                    );
+                }
 
                 Logger.Debug($"Sending that {idPlayerDataPair.Key} is already in scene to {playerData.Id}");
 
@@ -750,7 +760,7 @@ internal abstract class ServerManager : IServerManager {
             entitySpawnList,
             entityUpdateList,
             reliableEntityUpdateList,
-            entry.IsHost,
+            entry.IsHost || _rooms.IsHost(playerData.CurrentScene, playerData.Id),
             epoch,
             entry.Dead,
             playerData.CurrentScene
@@ -768,13 +778,45 @@ internal abstract class ServerManager : IServerManager {
             return;
         }
 
-        HandlePlayerLeaveScene(id, playerLeaveScene.SceneName);
+        // The others would be told that someone left a room it was never in, and they hold no body for it there
+        var sceneName = playerLeaveScene.SceneName;
+        if (sceneName != playerData.CurrentScene && sceneName != playerData.UnleftScene) {
+            Logger.Info($"Ignoring the leave of {sceneName} by {id}, which was never seen in it");
+            return;
+        }
+
+        if (sceneName == playerData.UnleftScene) {
+            playerData.UnleftScene = "";
+        }
+
+        HandlePlayerLeaveScene(id, sceneName);
 
         try {
             PlayerLeaveSceneEvent?.Invoke(playerData);
         } catch (Exception e) {
             Logger.Error($"Exception thrown while invoking PlayerLeaveScene event:\n{e}");
         }
+    }
+
+    /// <summary>
+    /// Callback method for when a player asks again for the description of the room it is in, which it did not get.
+    /// Only that player hears the description; the others already learned that it entered.
+    /// </summary>
+    /// <param name="id">The ID of the player.</param>
+    /// <param name="request">The request.</param>
+    private void OnRoomDescriptionRequest(ushort id, RoomDescriptionRequest request) {
+        if (!_playerData.TryGetValue(id, out var playerData)) {
+            Logger.Warn($"Received a room description request from {id}, but player is not in mapping");
+            return;
+        }
+
+        // A request for a room the player already left answers itself: entering the next one sent its description
+        if (request.SceneName != playerData.CurrentScene) {
+            return;
+        }
+
+        Logger.Info($"Describing {request.SceneName} again to {id}, which did not get the description");
+        OnClientEnterScene(playerData, announce: false);
     }
 
     /// <summary>

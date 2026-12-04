@@ -419,6 +419,19 @@ internal class ClientUpdateManager : UdpUpdateManager<ServerUpdatePacket, Server
     }
 
     /// <summary>
+    /// Ask the server again for the description of the room the player is in.
+    /// </summary>
+    /// <param name="sceneName">The name of the room.</param>
+    public void RequestRoomDescription(string sceneName) {
+        lock (Lock) {
+            CurrentUpdatePacket.SetSendingPacketData(
+                ServerUpdatePacketId.RoomDescriptionRequest,
+                new RoomDescriptionRequest { SceneName = sceneName }
+            );
+        }
+    }
+
+    /// <summary>
     /// Set that the player has left the given scene in the current packet.
     /// </summary>
     /// <param name="sceneName">The name of the scene that the player left.</param>

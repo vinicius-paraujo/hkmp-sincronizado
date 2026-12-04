@@ -120,9 +120,9 @@ internal class NetClient : INetClient, IClientConnectionPort {
     private PacketFragments _fragments = new PacketFragments();
 
     /// <summary>
-    /// The update packets received after the connection was accepted and before the handlers for them exist.
+    /// The update packets received after the connection was accepted and before the handlers for them exist, unread.
     /// </summary>
-    private readonly HeldUpdates<ClientUpdatePacket> _heldUpdates = new HeldUpdates<ClientUpdatePacket>();
+    private readonly HeldUpdates<Packet.Packet> _heldUpdates = new HeldUpdates<Packet.Packet>();
 
     /// <summary>
     /// Whether the server accepted the current connection, as the receive thread sees it. The state of the connection
@@ -312,7 +312,7 @@ internal class NetClient : INetClient, IClientConnectionPort {
                 try {
                     ConnectEvent?.Invoke(_connection.LastAnswer);
                 } finally {
-                    var released = _heldUpdates.Release(_packetManager.HandleClientUpdatePacket);
+                    var released = _heldUpdates.Release(HandlePacket);
                     if (released > 0) Logger.Debug($"Handed over {released} update packets held until the handlers were registered");
                 }
                 break;
@@ -346,55 +346,71 @@ internal class NetClient : INetClient, IClientConnectionPort {
         var packets = PacketManager.HandleReceivedData(buffer, length, _fragments);
 
         foreach (var packet in packets) {
-            // Create a ClientUpdatePacket from the raw packet instance,
-            // and read the values into it
-            var clientUpdatePacket = new ClientUpdatePacket();
-            if (!clientUpdatePacket.ReadPacket(packet)) {
-                // If ReadPacket returns false, we received a malformed packet, which we simply ignore for now
+            // Until the handlers are registered the packet is kept as it came: reading it needs what the registration
+            // brings, such as the formats of the addons' data, and it is read, confirmed and handled on release.
+            if (_accepted && _heldUpdates.Keep(packet)) {
                 continue;
             }
 
-            var packetData = clientUpdatePacket.GetPacketData();
-
-            // Only what reaches its handler may be confirmed: before the connection is accepted there is no handler
-            // for the game's data, so a packet with any is left unconfirmed, and the server sends its data again.
-            var delivered = _accepted || (!_replacing && CarriesOnlyConnectionData(packetData));
-            UpdateManager.OnReceivePacket<ClientUpdatePacket, ClientUpdatePacketId>(clientUpdatePacket, delivered);
-
-            // First check for slice or slice ack data and handle it separately by passing it onto either the chunk
-            // sender or chunk receiver
-            if (packetData.TryGetValue(ClientUpdatePacketId.Slice, out var sliceData)) {
-                packetData.Remove(ClientUpdatePacketId.Slice);
-                _chunkReceiver.ProcessReceivedData((SliceData) sliceData);
-            }
-
-            if (packetData.TryGetValue(ClientUpdatePacketId.SliceAck, out var sliceAckData)) {
-                packetData.Remove(ClientUpdatePacketId.SliceAck);
-                _chunkSender.ProcessReceivedData((SliceAckData) sliceAckData);
-            }
-
-            // Then, once the server accepted the connection, we let the packet manager handle the rest of the packet
-            // data
-            if (_accepted && !_heldUpdates.Keep(clientUpdatePacket)) {
-                _packetManager.HandleClientUpdatePacket(clientUpdatePacket);
-            }
+            HandlePacket(packet);
         }
+    }
+
+    /// <summary>
+    /// Reads one update packet, confirms it when its data reaches a handler, and hands the data over.
+    /// </summary>
+    /// <param name="packet">The raw packet.</param>
+    private void HandlePacket(Packet.Packet packet) {
+        // Create a ClientUpdatePacket from the raw packet instance,
+        // and read the values into it
+        var clientUpdatePacket = new ClientUpdatePacket();
+        if (!clientUpdatePacket.ReadPacket(packet)) {
+            // An unreadable packet is never confirmed, so the server keeps resending its reliable data, and every
+            // packet carrying that resend is lost the same way; the reason was logged while reading.
+            Logger.Warn($"Dropped an unreadable update packet of {packet.Length} bytes");
+            return;
+        }
+
+        var trace = new RoomDescriptionTrace(clientUpdatePacket);
+
+        // Only what reaches its handler may be confirmed: before the connection is accepted there is no handler
+        // for the game's data, so a packet with any is left unconfirmed, and the server sends its data again.
+        var accepted = _accepted;
+        var delivered = accepted || (!_replacing && CarriesOnlyConnectionData(clientUpdatePacket));
+        UpdateManager.OnReceivePacket<ClientUpdatePacket, ClientUpdatePacketId>(clientUpdatePacket, delivered);
+
+        // Only now, with the resent data already handled dropped, is the data merged; merged earlier, it would reach
+        // its handler a second time.
+        var packetData = clientUpdatePacket.GetPacketData();
+
+        // First check for slice or slice ack data and handle it separately by passing it onto either the chunk
+        // sender or chunk receiver
+        if (packetData.TryGetValue(ClientUpdatePacketId.Slice, out var sliceData)) {
+            packetData.Remove(ClientUpdatePacketId.Slice);
+            _chunkReceiver.ProcessReceivedData((SliceData) sliceData);
+        }
+
+        if (packetData.TryGetValue(ClientUpdatePacketId.SliceAck, out var sliceAckData)) {
+            packetData.Remove(ClientUpdatePacketId.SliceAck);
+            _chunkSender.ProcessReceivedData((SliceAckData) sliceAckData);
+        }
+
+        // Then, once the server accepted the connection, we let the packet manager handle the rest of the packet
+        // data
+        if (accepted) {
+            _packetManager.HandleClientUpdatePacket(clientUpdatePacket);
+        }
+
+        trace.Report(clientUpdatePacket, delivered, accepted);
     }
 
     /// <summary>
     /// Whether the packet carries nothing but the slices of the connection phase and their acknowledgements.
     /// </summary>
-    /// <param name="packetData">The data of the packet.</param>
+    /// <param name="packet">The packet.</param>
     /// <returns>True if nothing else is in it.</returns>
-    private static bool CarriesOnlyConnectionData(Dictionary<ClientUpdatePacketId, IPacketData> packetData) {
-        foreach (var id in packetData.Keys) {
-            if (id != ClientUpdatePacketId.Slice && id != ClientUpdatePacketId.SliceAck) {
-                return false;
-            }
-        }
-
-        return true;
-    }
+    private static bool CarriesOnlyConnectionData(ClientUpdatePacket packet) =>
+        packet.CarriesOnly(new[] { ClientUpdatePacketId.Slice, ClientUpdatePacketId.SliceAck });
 
     /// <summary>
     /// Callback for the server's answer to the admission, on the receive thread. An accepted connection holds the

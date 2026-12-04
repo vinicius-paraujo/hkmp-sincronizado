@@ -221,7 +221,7 @@ public class AdmissionFaultTests {
         // The NAT moves the game to another source port; the old connection stops reaching the server, and the
         // game connects again with the token of its session.
         proxy.Rebind(client.LocalEndPoint);
-        var resumption = client.Connect(proxy.Port);
+        var resumption = client.Resume(proxy.Port);
         client.Say("after");
         var after = server.WaitFor("after", SessionDataTimeout);
         _output.WriteLine($"Before the change: player {before}; resumed: {resumption?.Resumed}; after the change: player {after?.ToString() ?? "none"}");

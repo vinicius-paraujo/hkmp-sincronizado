@@ -189,7 +189,7 @@ internal abstract class UpdatePacket<TPacketId> : BasePacket<TPacketId> where TP
         try {
             ReadHeaders(packet);
         } catch (Exception e) {
-            Logger.Debug($"Exception while reading headers of packet:\n{e}");
+            Logger.Warn($"Exception while reading headers of packet:\n{e}");
             return false;
         }
 
@@ -228,7 +228,7 @@ internal abstract class UpdatePacket<TPacketId> : BasePacket<TPacketId> where TP
                 ResendAddonPacketData[seq] = addonDataDict;
             }
         } catch (Exception e) {
-            Logger.Debug($"Exception while reading update packet resend data:\n{e}");
+            Logger.Warn($"Exception while reading update packet resend data:\n{e}");
             return false;
         }
 
@@ -244,6 +244,27 @@ internal abstract class UpdatePacket<TPacketId> : BasePacket<TPacketId> where TP
     /// The sequence numbers of the lost packets whose data this packet carried.
     /// </summary>
     public IEnumerable<ushort> ResentSequences => ResendPacketData.Keys.Union(ResendAddonPacketData.Keys);
+
+    /// <summary>
+    /// The sequence numbers of the lost packets whose data resent in this packet includes data with the given ID.
+    /// </summary>
+    /// <param name="packetId">The ID of the data.</param>
+    /// <returns>The sequence numbers, in no particular order.</returns>
+    public List<ushort> ResentSequencesWith(TPacketId packetId) =>
+        ResendPacketData.Where(pair => pair.Value.ContainsKey(packetId)).Select(pair => pair.Key).ToList();
+
+    /// <summary>
+    /// Whether every piece of data in this packet, new or resent, has one of the given IDs. It looks at the data as
+    /// read, without merging the resent data into the new, because that merge must wait until the resent data
+    /// already handled was dropped.
+    /// </summary>
+    /// <param name="packetIds">The IDs allowed.</param>
+    /// <returns>True if nothing else is in the packet.</returns>
+    public bool CarriesOnly(ICollection<TPacketId> packetIds) =>
+        AddonPacketData.Count == 0
+        && ResendAddonPacketData.Count == 0
+        && NormalPacketData.Keys.All(packetIds.Contains)
+        && ResendPacketData.Values.All(data => data.Keys.All(packetIds.Contains));
 
     /// <summary>
     /// Set the reliable packet data contained in the lost packet as resend data in this one. Only what the lost

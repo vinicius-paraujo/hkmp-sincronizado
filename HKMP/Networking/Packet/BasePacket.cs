@@ -377,16 +377,18 @@ internal abstract class BasePacket<TPacketId> where TPacketId : Enum {
         while (numAddonData-- > 0) {
             var addonId = packet.ReadByte();
 
-            if (!AddonPacketInfoDict.TryGetValue(addonId, out var addonPacketInfo)) {
-                // If the addon packet info for this addon could not be found, we need to throw an exception
-                throw new Exception($"Addon with ID {addonId} has no defined addon packet info");
-            }
-
             // Read the length of the addon packet data for this addon
             var addonDataLength = packet.ReadUShort();
 
             // Read exactly as many bytes as was indicated by the previously read value
             var addonDataBytes = packet.ReadBytes(addonDataLength);
+
+            // The length came first, so an addon this client cannot read is skipped alone; failing the whole packet
+            // would also lose the rest of the data in it, and every resend of it the same way.
+            if (!AddonPacketInfoDict.TryGetValue(addonId, out var addonPacketInfo)) {
+                Logger.Warn($"Skipped {addonDataLength} bytes of data for addon {addonId}, which has no defined addon packet info");
+                continue;
+            }
 
             // Create a new packet object with the given bytes so we can sandbox the reading
             var addonPacket = new Packet(addonDataBytes);
@@ -405,7 +407,7 @@ internal abstract class BasePacket<TPacketId> where TPacketId : Enum {
             } catch (Exception e) {
                 // If the addon data reading throws an exception, we skip it entirely and since
                 // we read it into a separate packet, it has no impact on the regular packet
-                Logger.Debug($"Addon with ID {addonId} has thrown an exception while reading addon packet data:\n{e}");
+                Logger.Warn($"Addon with ID {addonId} has thrown an exception while reading addon packet data:\n{e}");
                 continue;
             }
 
@@ -439,7 +441,7 @@ internal abstract class BasePacket<TPacketId> where TPacketId : Enum {
             // Read the addon packet data
             ReadAddonDataDict(packet, AddonPacketData);
         } catch (Exception e) {
-            Logger.Debug($"Exception while reading base packet:\n{e}");
+            Logger.Warn($"Exception while reading base packet:\n{e}");
             return false;
         }
 

@@ -115,6 +115,17 @@ internal sealed class NetworkStatistics {
     /// </summary>
     public IReadOnlyDictionary<string, long> SentBytesByKind => new Dictionary<string, long>(_sentBytesByKind);
 
+    /// <summary>
+    /// One line with the totals that tell whether data is getting through: what arrived, what was lost or resent,
+    /// and what is still waiting. Meant for the log when something that should have arrived did not.
+    /// </summary>
+    public string Summary() =>
+        $"received {PacketsReceived} packets ({DuplicatePackets} duplicate, {LatePackets} late), " +
+        $"lost {PacketsLost} ({ReliablePacketsLost} reliable, {LostPacketsConfirmedLate} confirmed late), " +
+        $"resent {ResentData}, resends dropped as duplicate {ResentDataDropped}, " +
+        $"fragmented reassembled {FragmentedPacketsReassembled}, expired {FragmentedPacketsExpired}, " +
+        $"evicted {FragmentedPacketsEvicted}, pending resends {PendingResends}, unconfirmed {UnconfirmedPackets}";
+
     /// <summary>Counts an update packet sent, with the bytes each kind of data took in it.</summary>
     public void CountPacketSent(IReadOnlyDictionary<string, int> bytesByKind) {
         Interlocked.Increment(ref _packetsSent);

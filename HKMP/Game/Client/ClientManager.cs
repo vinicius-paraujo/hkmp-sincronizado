@@ -179,9 +179,20 @@ internal class ClientManager : IClientManager {
     private bool _sceneHostDetermined;
 
     /// <summary>
+    /// Warns when the description of the room the player entered does not arrive.
+    /// </summary>
+    private readonly RoomDescriptionWatch _roomDescriptionWatch = new();
+
+    /// <summary>
     /// Filters scene host decisions that arrive after a newer one.
     /// </summary>
     private readonly RoleOrder _roleOrder = new();
+
+    /// <summary>
+    /// Whether the packet handlers are registered. A connection that is replaced twice before the server answers
+    /// would otherwise remove handlers that the first replacement already removed.
+    /// </summary>
+    private bool _packetHandlersRegistered;
 
     /// <summary>
     /// A change of scene host that arrived before the description of the room, applied right after it. Applied first,
@@ -431,6 +442,7 @@ internal class ClientManager : IClientManager {
     /// Register the packet handlers.
     /// </summary>
     private void RegisterPacketHandlers() {
+        _packetHandlersRegistered = true;
         _packetManager.RegisterClientUpdatePacketHandler<ServerClientDisconnect>(
             ClientUpdatePacketId.ServerClientDisconnect,
             OnDisconnect
@@ -513,6 +525,11 @@ internal class ClientManager : IClientManager {
     /// De-register packet handlers.
     /// </summary>
     private void DeregisterPacketHandlers() {
+        if (!_packetHandlersRegistered) {
+            return;
+        }
+
+        _packetHandlersRegistered = false;
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.ServerClientDisconnect);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.PlayerConnect);
         _packetManager.DeregisterClientUpdatePacketHandler(ClientUpdatePacketId.PlayerDisconnect);
@@ -937,6 +954,7 @@ internal class ClientManager : IClientManager {
             // Whether there were players in the scene or not, we have now determined whether
             // we are the scene host
             _sceneHostDetermined = true;
+            _roomDescriptionWatch.Stop();
 
             var pending = _pendingTransfer;
             _pendingTransfer = null;
@@ -1006,6 +1024,12 @@ internal class ClientManager : IClientManager {
         _playerManager.RecyclePlayer(id);
 
         playerData.IsInLocalScene = false;
+
+        // A player whose entry never reached this client has no body here to clear
+        if (playerData.PlayerObject == null) {
+            return;
+        }
+
         foreach (Transform child in playerData.PlayerObject.transform) {
             foreach (Transform grandChild in child) {
                 Object.Destroy(grandChild.gameObject);
@@ -1315,6 +1339,12 @@ internal class ClientManager : IClientManager {
         // Reset the status of whether we determined the scene host or not
         _sceneHostDetermined = false;
         _pendingTransfer = null;
+        // Only full synchronisation describes rooms with a scene host, so only then is there something to wait for
+        if (_fullSynchronisation) {
+            _roomDescriptionWatch.Start();
+        } else {
+            _roomDescriptionWatch.Stop();
+        }
 
         // If the old scene is a gameplay scene, we need to notify the server that we left
         if (!SceneUtil.IsNonGameplayScene(oldScene.name) && oldScene.name == _lastScene) {
@@ -1341,6 +1371,10 @@ internal class ClientManager : IClientManager {
         // If we are not connected, there is nothing to send to
         if (!_netClient.IsConnected) {
             return;
+        }
+
+        if (_roomDescriptionWatch.AskNow(currentSceneName, _netClient.UpdateManager.Statistics)) {
+            _netClient.UpdateManager.RequestRoomDescription(currentSceneName);
         }
 
         var heroTransform = HeroController.instance.transform;

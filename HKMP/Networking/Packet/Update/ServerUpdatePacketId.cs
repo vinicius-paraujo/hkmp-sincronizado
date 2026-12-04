@@ -77,5 +77,10 @@ public enum ServerUpdatePacketId {
     /// <summary>
     /// Player settings are update for the local player.
     /// </summary>
-    PlayerSetting = 14
+    PlayerSetting = 14,
+
+    /// <summary>
+    /// The player is missing the description of the room it entered and asks for it again.
+    /// </summary>
+    RoomDescriptionRequest = 15
 }

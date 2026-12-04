@@ -5,10 +5,10 @@ namespace Hkmp.Networking.Client;
 
 /// <summary>
 /// The update packets that arrive between the server accepting the connection and the client registering its packet
-/// handlers. Those handlers are registered on the main thread a frame or more later, while the network thread
-/// already reads and acknowledges every packet, so the server never resends one that finds no handler. Holding them
-/// and handing them over in order, once the handlers exist, keeps a change made while someone joins, such as a door
-/// opened in the same moment, from being lost for that player.
+/// handlers. Those handlers, and the formats of the addons' data, are registered on the main thread a frame or more
+/// later, so a packet read before then could neither be read whole nor reach a handler. Holding them unread and
+/// handing them over in order, once the handlers exist, keeps a change made while someone joins, such as a door opened
+/// in the same moment, from being lost for that player.
 /// </summary>
 /// <typeparam name="T">The type of the update packet.</typeparam>
 internal sealed class HeldUpdates<T> {
