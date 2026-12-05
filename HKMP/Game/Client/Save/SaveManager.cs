@@ -294,31 +294,31 @@ internal class SaveManager {
             if (fsm) {
                 var fsmBool = fsm.FsmVariables.GetFsmBool("Activated");
                 getCurrentBoolFunc = () => fsmBool.Value;
-                setCurrentBoolAction = value => fsmBool.Value = value;
+                setCurrentBoolAction = value => LiveBoolChange.StateMachine(fsm, fsmBool, value);
             }
 
             var vinePlatform = itemObject.GetComponent<VinePlatform>();
             if (vinePlatform) {
                 getCurrentBoolFunc = () => ReflectionHelper.GetField<VinePlatform, bool>(vinePlatform, "activated");
-                setCurrentBoolAction = value => ReflectionHelper.SetField(vinePlatform, "activated", value);
+                setCurrentBoolAction = value => LiveBoolChange.ThroughLoadHandler(persistentBoolItem, value);
             }
 
             var breakable = itemObject.GetComponent<Breakable>();
             if (breakable) {
                 getCurrentBoolFunc = () => ReflectionHelper.GetField<Breakable, bool>(breakable, "isBroken");
-                setCurrentBoolAction = value => ReflectionHelper.SetField(breakable, "isBroken", value);
+                setCurrentBoolAction = value => LiveBoolChange.Breakable(breakable, value);
             }
 
             var dreamPlant = itemObject.GetComponent<DreamPlant>();
             if (dreamPlant) {
                 getCurrentBoolFunc = () => ReflectionHelper.GetField<DreamPlant, bool>(dreamPlant, "completed");
-                setCurrentBoolAction = value => ReflectionHelper.SetField(dreamPlant, "completed", value);
+                setCurrentBoolAction = value => LiveBoolChange.ThroughLoadHandler(persistentBoolItem, value);
             }
             
             var dreamPlantOrb = itemObject.GetComponent<DreamPlantOrb>();
             if (dreamPlantOrb) {
                 getCurrentBoolFunc = () => ReflectionHelper.GetField<DreamPlantOrb, bool>(dreamPlantOrb, "pickedUp");
-                setCurrentBoolAction = value => ReflectionHelper.SetField(dreamPlantOrb, "pickedUp", value);
+                setCurrentBoolAction = value => LiveBoolChange.DreamPlantOrb(dreamPlantOrb, value);
             }
 
             if (getCurrentBoolFunc == null) {
@@ -804,7 +804,7 @@ internal class SaveManager {
 
             var value = encodedValue[0] == 1;
 
-            Logger.Debug($"Received persistent bool save update: {itemData.Id}, {itemData.SceneName}, {value}");
+            Logger.Info($"Received persistent bool save update: {itemData.Id}, {itemData.SceneName}, {value}");
 
             foreach (var persistentFsmData in _persistentFsmData) {
                 var existingItemData = persistentFsmData.PersistentItemKey;
