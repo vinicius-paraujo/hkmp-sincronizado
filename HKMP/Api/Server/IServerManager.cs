@@ -95,6 +95,44 @@ public interface IServerManager {
     void SetMayHostScenes(ushort id, bool mayHost);
 
     /// <summary>
+    /// Whether the room object with the given name was recorded as taken for every player, such as an item picked
+    /// up in a past session. Only objects whose state the server keeps for every player are recorded; for any other
+    /// object this is false. Call it from the server's own thread.
+    /// </summary>
+    /// <param name="id">The name of the object in its room.</param>
+    /// <param name="sceneName">The name of the room.</param>
+    bool IsSharedItemTaken(string id, string sceneName);
+
+    /// <summary>
+    /// Record the room object with the given name as taken for every player, and send that to every other player,
+    /// as if the taker had reported it. The taker is left out because its own game records the change as it applies
+    /// the pickup; receiving it first would make its game treat the object as taken by someone else. Returns false,
+    /// and changes nothing, for an object whose state the server does not keep for every player. Call it from the
+    /// server's own thread.
+    /// </summary>
+    /// <param name="id">The name of the object in its room.</param>
+    /// <param name="sceneName">The name of the room.</param>
+    /// <param name="takerId">The ID of the player who takes the object.</param>
+    bool TakeSharedItem(string id, string sceneName, ushort takerId);
+
+    /// <summary>
+    /// Read a player data integer that only the server decides, as stored for the whole world. Returns false when the
+    /// value is not one the server decides, or when no value was stored yet. Call it from the server's own thread.
+    /// </summary>
+    /// <param name="name">The name of the player data field.</param>
+    /// <param name="value">The stored value.</param>
+    bool TryGetSharedInt(string name, out int value);
+
+    /// <summary>
+    /// Store a player data integer that only the server decides, so it is saved and handed to joining players. It is
+    /// not sent to connected players: the caller tells them, in step with whatever else the change means. Returns
+    /// false, and changes nothing, for a value the server does not decide. Call it from the server's own thread.
+    /// </summary>
+    /// <param name="name">The name of the player data field.</param>
+    /// <param name="value">The new value.</param>
+    bool SetSharedInt(string name, int value);
+
+    /// <summary>
     /// Event that is called when a player connects to the server.
     /// </summary>
     event Action<IServerPlayer> PlayerConnectEvent;

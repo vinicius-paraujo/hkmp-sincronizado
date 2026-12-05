@@ -391,6 +391,11 @@ internal class SaveManager {
             Logger.Debug($"Value should not sync, not sending save update ({name})");
             return;
         }
+
+        if (varProps.ServerOwned) {
+            Logger.Debug($"Value is decided by the server, not sending save update ({name})");
+            return;
+        }
         
         // If we should do the scene host check and the player is not scene host, skip sending
         if (!varProps.IgnoreSceneHost && !_entityManager.IsSceneHost) {

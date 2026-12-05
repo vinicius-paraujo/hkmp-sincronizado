@@ -43,6 +43,11 @@ internal static class LiveBoolChange {
     /// </summary>
     public static void StateMachine(PlayMakerFSM fsm, FsmBool activated, bool value) {
         activated.Value = value;
+        // A machine of a room already left is destroyed; the value is kept for nothing, and there is nothing to move.
+        if (fsm == null) {
+            return;
+        }
+
         if (!value || FightMachines.Contains(fsm.FsmName)) {
             return;
         }

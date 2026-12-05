@@ -10,13 +10,15 @@
             "Sync": true,
             "SyncType": "Server",
             "IgnoreSceneHost": true,
-            "VarType": "System.Int32"
+            "VarType": "System.Int32",
+            "ServerOwned": true
         },
         "heartPieces": {
             "Sync": true,
             "SyncType": "Server",
             "IgnoreSceneHost": true,
-            "VarType": "System.Int32"
+            "VarType": "System.Int32",
+            "ServerOwned": true
         },
         "heartPieceCollected": {
             "Sync": true,
@@ -46,7 +48,8 @@
             "Sync": true,
             "SyncType": "Server",
             "IgnoreSceneHost": true,
-            "VarType": "System.Int32"
+            "VarType": "System.Int32",
+            "ServerOwned": true
         },
         "vesselFragmentCollected": {
             "Sync": true,
@@ -58,7 +61,8 @@
             "Sync": true,
             "SyncType": "Server",
             "IgnoreSceneHost": true,
-            "VarType": "System.Int32"
+            "VarType": "System.Int32",
+            "ServerOwned": true
         },
         "vesselFragmentMax": {
             "Sync": true,
@@ -394,7 +398,8 @@
             "Sync": true,
             "SyncType": "Server",
             "IgnoreSceneHost": true,
-            "VarType": "System.Int32"
+            "VarType": "System.Int32",
+            "ServerOwned": true
         },
         "foundGhostCoin": {
             "Sync": true,
@@ -406,7 +411,8 @@
             "Sync": true,
             "SyncType": "Server",
             "IgnoreSceneHost": true,
-            "VarType": "System.Int32"
+            "VarType": "System.Int32",
+            "ServerOwned": true
         },
         "foundTrinket1": {
             "Sync": true,
@@ -418,7 +424,8 @@
             "Sync": true,
             "SyncType": "Server",
             "IgnoreSceneHost": true,
-            "VarType": "System.Int32"
+            "VarType": "System.Int32",
+            "ServerOwned": true
         },
         "foundTrinket2": {
             "Sync": true,
@@ -430,7 +437,8 @@
             "Sync": true,
             "SyncType": "Server",
             "IgnoreSceneHost": true,
-            "VarType": "System.Int32"
+            "VarType": "System.Int32",
+            "ServerOwned": true
         },
         "foundTrinket3": {
             "Sync": true,
@@ -442,7 +450,8 @@
             "Sync": true,
             "SyncType": "Server",
             "IgnoreSceneHost": true,
-            "VarType": "System.Int32"
+            "VarType": "System.Int32",
+            "ServerOwned": true
         },
         "foundTrinket4": {
             "Sync": true,
@@ -478,37 +487,43 @@
             "Sync": true,
             "SyncType": "Server",
             "IgnoreSceneHost": true,
-            "VarType": "System.Int32"
+            "VarType": "System.Int32",
+            "ServerOwned": true
         },
         "soldTrinket2": {
             "Sync": true,
             "SyncType": "Server",
             "IgnoreSceneHost": true,
-            "VarType": "System.Int32"
+            "VarType": "System.Int32",
+            "ServerOwned": true
         },
         "soldTrinket3": {
             "Sync": true,
             "SyncType": "Server",
             "IgnoreSceneHost": true,
-            "VarType": "System.Int32"
+            "VarType": "System.Int32",
+            "ServerOwned": true
         },
         "soldTrinket4": {
             "Sync": true,
             "SyncType": "Server",
             "IgnoreSceneHost": true,
-            "VarType": "System.Int32"
+            "VarType": "System.Int32",
+            "ServerOwned": true
         },
         "simpleKeys": {
             "Sync": true,
             "SyncType": "Server",
             "IgnoreSceneHost": true,
-            "VarType": "System.Int32"
+            "VarType": "System.Int32",
+            "ServerOwned": true
         },
         "rancidEggs": {
             "Sync": true,
             "SyncType": "Server",
             "IgnoreSceneHost": true,
-            "VarType": "System.Int32"
+            "VarType": "System.Int32",
+            "ServerOwned": true
         },
         "notchShroomOgres": {
             "Sync": true,
@@ -2497,7 +2512,8 @@
             "Sync": true,
             "SyncType": "Server",
             "IgnoreSceneHost": true,
-            "VarType": "System.Int32"
+            "VarType": "System.Int32",
+            "ServerOwned": true
         },
         "charmSlotsFilled": {
             "Sync": true,
@@ -2527,7 +2543,8 @@
             "Sync": true,
             "SyncType": "Server",
             "IgnoreSceneHost": true,
-            "VarType": "System.Int32"
+            "VarType": "System.Int32",
+            "ServerOwned": true
         },
         "canOvercharm": {
             "Sync": true,
@@ -6586,15 +6603,16 @@
         "grubsCollected": {
             "Sync": true,
             "SyncType": "Server",
-            "IgnoreSceneHost": false,
+            "IgnoreSceneHost": true,
             "VarType": "System.Int32",
-            "Additive": true
+            "ServerOwned": true
         },
         "grubRewards": {
             "Sync": true,
             "SyncType": "Server",
             "IgnoreSceneHost": true,
-            "VarType": "System.Int32"
+            "VarType": "System.Int32",
+            "ServerOwned": true
         },
         "finalGrubRewardCollected": {
             "Sync": true,
@@ -7085,7 +7103,7 @@
         "scenesGrubRescued": {
             "Sync": true,
             "SyncType": "Server",
-            "IgnoreSceneHost": false,
+            "IgnoreSceneHost": true,
             "VarType": "System.Collections.Generic.List`1[System.String]",
             "Additive": true
         },
@@ -10372,7 +10390,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -10889,7 +10907,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -11211,7 +11229,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -11506,7 +11524,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -12366,7 +12384,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -12538,7 +12556,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -12828,7 +12846,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -13114,7 +13132,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -13650,7 +13668,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -14083,7 +14101,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -14222,7 +14240,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -14371,7 +14389,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -14743,7 +14761,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -15029,7 +15047,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -15040,7 +15058,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -15104,7 +15122,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -15429,7 +15447,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -15451,7 +15469,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -15568,7 +15586,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -16330,7 +16348,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -16361,7 +16379,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -16434,7 +16452,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -16456,7 +16474,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -16531,7 +16549,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -16880,7 +16898,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -17673,7 +17691,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -17684,7 +17702,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -18076,7 +18094,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -18930,7 +18948,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -19275,7 +19293,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -19373,7 +19391,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -19455,7 +19473,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -19466,7 +19484,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -19477,7 +19495,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -19582,7 +19600,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -21003,7 +21021,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -21080,7 +21098,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -21475,7 +21493,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -21749,7 +21767,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -21888,7 +21906,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -22039,7 +22057,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -22060,7 +22078,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -22071,7 +22089,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -22169,7 +22187,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -22212,7 +22230,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -22298,7 +22316,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -22421,7 +22439,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -22586,7 +22604,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -22649,7 +22667,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -23193,7 +23211,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -23404,7 +23422,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -23602,7 +23620,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -23634,7 +23652,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -23709,7 +23727,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -23888,7 +23906,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -23939,7 +23957,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -24143,7 +24161,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -24670,7 +24688,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -24681,7 +24699,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -24808,7 +24826,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -24829,7 +24847,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -25030,7 +25048,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -25146,7 +25164,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -25508,7 +25526,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -25560,7 +25578,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -25631,7 +25649,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -25806,7 +25824,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -25880,7 +25898,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -26135,7 +26153,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -26196,7 +26214,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -26248,7 +26266,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -26319,7 +26337,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -26340,7 +26358,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -26351,7 +26369,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -27093,7 +27111,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -27511,7 +27529,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -27649,7 +27667,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -28053,7 +28071,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -28303,7 +28321,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -28325,7 +28343,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -29261,7 +29279,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -29332,7 +29350,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -29385,7 +29403,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -29612,7 +29630,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -29664,7 +29682,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -29729,7 +29747,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -30106,7 +30124,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -30160,7 +30178,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -30191,7 +30209,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -30278,7 +30296,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -31040,7 +31058,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -31103,7 +31121,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -31196,7 +31214,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -31277,7 +31295,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -31472,7 +31490,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -31984,7 +32002,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -32126,7 +32144,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -32333,7 +32351,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -32482,7 +32500,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -32696,7 +32714,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -32888,7 +32906,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -32959,7 +32977,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -33102,7 +33120,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -34379,7 +34397,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -34390,7 +34408,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },
@@ -34445,7 +34463,7 @@
             },
             "Value": {
                 "Sync": true,
-                "SyncType": "Player",
+                "SyncType": "Server",
                 "IgnoreSceneHost": true
             }
         },

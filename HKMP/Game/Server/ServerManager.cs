@@ -2079,6 +2079,11 @@ internal abstract class ServerManager : IServerManager {
             return;
         }
 
+        if (varProps.ServerOwned) {
+            Logger.Debug("  Value is decided by the server, ignoring the update from a client");
+            return;
+        }
+
         // Check whether this save update requires the player to be scene host and do the check for it. Persistent
         // bools set to true come from the player's own action and are accepted from anyone, as the client sends them.
         var isPersistentBoolSet = SaveDataMapping.Instance.PersistentBoolIndices.TryGetValue(packet.SaveDataIndex, out _)
@@ -2262,6 +2267,79 @@ internal abstract class ServerManager : IServerManager {
         }
 
         Logger.Info($"Reset {removed} stored semi-persistent items");
+    }
+
+    /// <inheritdoc />
+    public bool IsSharedItemTaken(string id, string sceneName) {
+        _netServer.Guard.Check(nameof(IsSharedItemTaken));
+        return TryGetSharedItemIndex(id, sceneName, out var index)
+               && ServerSaveData.GlobalSaveData.TryGetValue(index, out var value)
+               && value is { Length: > 0 } && value[0] != 0;
+    }
+
+    /// <inheritdoc />
+    public bool TakeSharedItem(string id, string sceneName, ushort takerId) {
+        _netServer.Guard.Check(nameof(TakeSharedItem));
+        if (!TryGetSharedItemIndex(id, sceneName, out var index)) {
+            return false;
+        }
+
+        var value = BitConverter.GetBytes(true);
+        ServerSaveData.GlobalSaveData[index] = value;
+        foreach (var playerId in _playerData.Keys) {
+            if (playerId != takerId) {
+                _netServer.GetUpdateManagerForClient(playerId).SetSaveUpdate(index, value);
+            }
+        }
+
+        return true;
+    }
+
+    /// <inheritdoc />
+    public bool TryGetSharedInt(string name, out int value) {
+        _netServer.Guard.Check(nameof(TryGetSharedInt));
+        value = 0;
+        if (!TryGetServerOwnedIndex(name, out var index)
+            || !ServerSaveData.GlobalSaveData.TryGetValue(index, out var stored)) {
+            return false;
+        }
+
+        value = (int) EncodeUtil.DecodeSaveDataValue(name, stored);
+        return true;
+    }
+
+    /// <inheritdoc />
+    public bool SetSharedInt(string name, int value) {
+        _netServer.Guard.Check(nameof(SetSharedInt));
+        if (!TryGetServerOwnedIndex(name, out var index)) {
+            return false;
+        }
+
+        ServerSaveData.GlobalSaveData[index] = EncodeUtil.EncodeSaveDataValue(value);
+        return true;
+    }
+
+    /// <summary>
+    /// Find the save index of a player data integer that only the server decides.
+    /// </summary>
+    private static bool TryGetServerOwnedIndex(string name, out ushort index) {
+        index = 0;
+        var mapping = SaveDataMapping.Instance;
+        return mapping.PlayerDataVarProperties.TryGetValue(name, out var props)
+               && props.Sync && props.ServerOwned && props.VarType == "System.Int32"
+               && mapping.PlayerDataIndices.TryGetValue(name, out index);
+    }
+
+    /// <summary>
+    /// Find the save index of a persistent bool that the server keeps for every player.
+    /// </summary>
+    private static bool TryGetSharedItemIndex(string id, string sceneName, out ushort index) {
+        index = 0;
+        var key = new PersistentItemKey { Id = id, SceneName = sceneName };
+        var mapping = SaveDataMapping.Instance;
+        return mapping.PersistentBoolVarProperties.TryGetValue(key, out var props)
+               && props.Sync && props.SyncType == SaveDataMapping.SyncType.Server
+               && mapping.PersistentBoolIndices.TryGetValue(key, out index);
     }
 
     /// <inheritdoc />

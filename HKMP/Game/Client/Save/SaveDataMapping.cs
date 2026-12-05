@@ -236,6 +236,12 @@ internal class SaveDataMapping {
         /// </summary>
         public bool Additive { get; set; }
         /// <summary>
+        /// Whether only the server decides this value. Clients never send it, and the server ignores it when a
+        /// client does; a server addon changes it through <see cref="Hkmp.Api.Server.IServerManager.SetSharedInt"/>.
+        /// It is still stored, saved and handed to joining players like any other server value.
+        /// </summary>
+        public bool ServerOwned { get; set; }
+        /// <summary>
         /// The initial value of the variable if it is not the default for the type. Otherwise, it will be null.
         /// </summary>
         public object InitialValue { get; set; }
