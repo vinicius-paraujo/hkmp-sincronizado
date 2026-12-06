@@ -42,7 +42,14 @@ internal static class LiveBoolChange {
     /// not read the value yet is left to read it.
     /// </summary>
     public static void StateMachine(PlayMakerFSM fsm, FsmBool activated, bool value) {
+        // A machine that set the value itself is already on its way, such as a chest still playing its opening; the
+        // server's echo of that value must not cut it short.
+        var setHere = activated.Value;
         activated.Value = value;
+        if (setHere) {
+            return;
+        }
+
         // A machine of a room already left is destroyed; the value is kept for nothing, and there is nothing to move.
         if (fsm == null) {
             return;
