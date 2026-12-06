@@ -182,12 +182,9 @@ internal class ConnectInterface {
         var line = LineSprites.Field;
         var left = x - FormWidth / 2f;
 
-        // The menu has several backgrounds, some of them bright, so the form brings its own soft shadow
-        // ReSharper disable once ObjectCreationAsStatement
-        new ImageComponent(_connectGroup, new Vector2(x, 630f), new Vector2(1300f, 1000f), LineSprites.Backing);
-
         var title = new TextComponent(_connectGroup, new Vector2(x, 930f), new Vector2(FormWidth + 200f, 90f), "", TitleFontSize);
         title.SetFont(FontManager.UITitleFont);
+        title.RemoveOutline();
         title.SetColor(Text);
         _labels.Add((title, "title"));
 
@@ -267,6 +264,7 @@ internal class ConnectInterface {
             TextAnchor.MiddleCenter
         );
         _hostHint.SetColor(Caption);
+        ((TextComponent) _hostHint).RemoveOutline();
         _labels.Add((_hostHint, "hostHint"));
 
         var joinActionY = secondFieldY - FieldHeight / 2f - 44f - 35f;
@@ -289,6 +287,7 @@ internal class ConnectInterface {
             TextAnchor.UpperCenter
         );
         ((TextComponent) _feedbackText).SetFont(FontManager.UITitleFont);
+        ((TextComponent) _feedbackText).RemoveOutline();
         _feedbackText.SetActive(false);
 
         RefreshLanguage();
@@ -305,6 +304,7 @@ internal class ConnectInterface {
             TextAnchor.MiddleLeft
         );
         label.SetFont(FontManager.UITitleFont);
+        label.RemoveOutline();
         label.SetColor(Caption);
         _labels.Add((label, key));
         return label;
@@ -516,25 +516,6 @@ internal class ConnectInterface {
         public static readonly MultiStateSprite Field = States(Draw(true));
         public static readonly MultiStateSprite Clear = States(Draw(false));
         public static readonly Sprite Underline = FadedLine();
-        public static readonly Sprite Backing = Feathered();
-
-        // A wide shadow with no visible edge, so the backing reads as part of the scene and not as a box.
-        private static Sprite Feathered() {
-            const int size = 256;
-            var texture = new Texture2D(size, size, TextureFormat.ARGB32, false);
-            for (var px = 0; px < size; px++) {
-                for (var py = 0; py < size; py++) {
-                    var dx = (px + 0.5f) / size * 2f - 1f;
-                    var dy = (py + 0.5f) / size * 2f - 1f;
-                    var distance = Mathf.Sqrt(dx * dx + dy * dy);
-                    var alpha = 0.9f * Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(0.45f, 1f, distance));
-                    texture.SetPixel(px, py, new Color(0.015f, 0.02f, 0.03f, alpha));
-                }
-            }
-
-            texture.Apply();
-            return Sprite.Create(texture, new Rect(0, 0, size, size), Vector2.one / 2f);
-        }
 
         private static MultiStateSprite States(Sprite sprite) => new MultiStateSprite {
             Neutral = sprite, Hover = sprite, Active = sprite, Disabled = sprite

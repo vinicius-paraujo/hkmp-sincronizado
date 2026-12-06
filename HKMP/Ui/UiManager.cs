@@ -563,6 +563,18 @@ internal class UiManager : IUiManager {
 
         // The title stands alone on this screen, without the ornament of the game's menus
         ((UnityEngine.Component) typeof(MenuScreen).GetField("topFleur").GetValue(_connectMenu)).gameObject.SetActive(false);
+
+        // A shade behind both the form and the Back button keeps them readable on the brighter menu backgrounds
+        var shade = new GameObject("Shade", typeof(RectTransform), typeof(Image));
+        var shadeRect = (RectTransform) shade.transform;
+        shadeRect.SetParent(_connectMenu.transform, false);
+        shadeRect.SetAsFirstSibling();
+        // The menu screen is narrower than wide windows, so the shade reaches far past it to cover any aspect ratio
+        shadeRect.anchorMin = shadeRect.anchorMax = new Vector2(0.5f, 0.5f);
+        shadeRect.sizeDelta = new Vector2(10000f, 10000f);
+        var shadeImage = shade.GetComponent<Image>();
+        shadeImage.color = new Color(0f, 0f, 0f, 0.4f);
+        shadeImage.raycastTarget = false;
     }
     
     /// <summary>

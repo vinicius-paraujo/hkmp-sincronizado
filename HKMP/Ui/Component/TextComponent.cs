@@ -70,6 +70,13 @@ internal class TextComponent : Component, ITextComponent {
         outline.effectColor = Color.black;
     }
 
+    /// <summary>
+    /// Removes the black outline, for menus drawn in the game's own style, whose texts have none.
+    /// </summary>
+    public void RemoveOutline() {
+        Object.Destroy(GameObject.GetComponent<Outline>());
+    }
+
     /// <inheritdoc />
     public void SetText(string text) {
         _textObject.text = text;
