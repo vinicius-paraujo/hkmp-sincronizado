@@ -137,6 +137,8 @@ internal class SaveManager {
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdatePlayerData;
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdatePersistents;
         MonoBehaviourUtil.Instance.OnUpdateEvent += OnUpdateCompounds;
+
+        On.VinePlatformCut.Cut += LiveBoolChange.OnVineCut;
     }
 
     /// <summary>
@@ -148,6 +150,8 @@ internal class SaveManager {
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdatePlayerData;
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdatePersistents;
         MonoBehaviourUtil.Instance.OnUpdateEvent -= OnUpdateCompounds;
+
+        On.VinePlatformCut.Cut -= LiveBoolChange.OnVineCut;
     }
 
     /// <summary>
@@ -299,8 +303,8 @@ internal class SaveManager {
 
             var vinePlatform = itemObject.GetComponent<VinePlatform>();
             if (vinePlatform) {
-                getCurrentBoolFunc = () => ReflectionHelper.GetField<VinePlatform, bool>(vinePlatform, "activated");
-                setCurrentBoolAction = value => LiveBoolChange.ThroughLoadHandler(persistentBoolItem, value);
+                getCurrentBoolFunc = () => LiveBoolChange.VineCut(vinePlatform);
+                setCurrentBoolAction = value => LiveBoolChange.VinePlatform(vinePlatform, persistentBoolItem, value);
             }
 
             var breakable = itemObject.GetComponent<Breakable>();

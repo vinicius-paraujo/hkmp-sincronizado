@@ -31,6 +31,10 @@ internal sealed class AlertReach {
         On.CheckAlertRange.OnUpdate += OnCheckUpdate;
         On.CheckAlertRangeByName.OnEnter += OnCheckByNameEnter;
         On.CheckAlertRangeByName.OnUpdate += OnCheckByNameUpdate;
+        On.CheckCanSeeHero.OnEnter += OnSeeEnter;
+        On.CheckCanSeeHero.OnUpdate += OnSeeUpdate;
+        On.GetCanSeeHero.OnEnter += OnGetSeeEnter;
+        On.GetCanSeeHero.OnUpdate += OnGetSeeUpdate;
     }
 
     public void DeregisterHooks() {
@@ -38,6 +42,83 @@ internal sealed class AlertReach {
         On.CheckAlertRange.OnUpdate -= OnCheckUpdate;
         On.CheckAlertRangeByName.OnEnter -= OnCheckByNameEnter;
         On.CheckAlertRangeByName.OnUpdate -= OnCheckByNameUpdate;
+        On.CheckCanSeeHero.OnEnter -= OnSeeEnter;
+        On.CheckCanSeeHero.OnUpdate -= OnSeeUpdate;
+        On.GetCanSeeHero.OnEnter -= OnGetSeeEnter;
+        On.GetCanSeeHero.OnUpdate -= OnGetSeeUpdate;
+    }
+
+    private void OnSeeEnter(On.CheckCanSeeHero.orig_OnEnter orig, CheckCanSeeHero self) {
+        orig(self);
+        WidenSight(self.storeResult, self.Owner == null ? null : self.Owner.GetComponent<LineOfSightDetector>());
+    }
+
+    private void OnSeeUpdate(On.CheckCanSeeHero.orig_OnUpdate orig, CheckCanSeeHero self) {
+        orig(self);
+        WidenSight(self.storeResult, self.Owner == null ? null : self.Owner.GetComponent<LineOfSightDetector>());
+    }
+
+    private void OnGetSeeEnter(On.GetCanSeeHero.orig_OnEnter orig, GetCanSeeHero self) {
+        orig(self);
+        WidenSight(self.storeResult, self.lineOfSightDetector.Value as LineOfSightDetector);
+    }
+
+    private void OnGetSeeUpdate(On.GetCanSeeHero.orig_OnUpdate orig, GetCanSeeHero self) {
+        orig(self);
+        WidenSight(self.storeResult, self.lineOfSightDetector.Value as LineOfSightDetector);
+    }
+
+    /// <summary>
+    /// Turns the action's result true when the enemy sees another player. The game's detector looks only at the
+    /// local knight: a Squit, which wakes only when a player is both in its range and in sight, stayed asleep for
+    /// everyone but the scene host. The same test is made here for the other bodies: inside one of the detector's
+    /// ranges, if it has any, and with no terrain between the enemy and the body.
+    /// </summary>
+    private void WidenSight(FsmBool result, LineOfSightDetector detector) {
+        if (result == null || result.Value || detector == null) {
+            return;
+        }
+
+        var ranges = SightRanges.GetValue(detector) as AlertRange[] ?? Array.Empty<AlertRange>();
+        Vector2 from = detector.transform.position;
+        foreach (var body in _bodies()) {
+            if (body == null || !body.enabled || !body.gameObject.activeInHierarchy) {
+                continue;
+            }
+
+            if (ranges.Length != 0 && !InsideAny(ranges, body)) {
+                continue;
+            }
+
+            Vector2 to = body.transform.position;
+            var line = to - from;
+            if (!Physics2D.Raycast(from, line.normalized, line.magnitude, TerrainMask)) {
+                result.Value = true;
+                return;
+            }
+        }
+    }
+
+    private const int TerrainMask = 256;
+
+    private static readonly System.Reflection.FieldInfo SightRanges = typeof(LineOfSightDetector).GetField(
+        "alertRanges", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
+    );
+
+    private static bool InsideAny(AlertRange[] ranges, Collider2D body) {
+        foreach (var range in ranges) {
+            if (range == null) {
+                continue;
+            }
+
+            foreach (var rangeCollider in range.GetComponents<Collider2D>()) {
+                if (rangeCollider.enabled && rangeCollider.Distance(body).isOverlapped) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private void OnCheckEnter(On.CheckAlertRange.orig_OnEnter orig, CheckAlertRange self) {

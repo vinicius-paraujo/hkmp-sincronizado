@@ -143,6 +143,47 @@ internal static class LiveBoolChange {
     }
 
     /// <summary>
+    /// Shows a vine platform as fallen when another player cut it. Another player's nail also cuts the vine in this
+    /// game, so the platform may already be falling here: it is left to land by itself, since the load handler turns
+    /// its collider off and a platform still falling would then drop through the floor and out of the room.
+    /// </summary>
+    public static void VinePlatform(VinePlatform platform, PersistentBoolItem item, bool value) {
+        if (value && Falling(platform)) {
+            return;
+        }
+
+        ThroughLoadHandler(item, value);
+    }
+
+    /// <summary>
+    /// Whether a vine platform is cut: landed, or falling since its vine was cut. The game marks it only when it
+    /// lands, so a value received while it falls would otherwise read as not cut yet and be sent back as false.
+    /// </summary>
+    public static bool VineCut(VinePlatform platform) {
+        return ReflectionHelper.GetField<VinePlatform, bool>(platform, "activated") || Falling(platform);
+    }
+
+    /// <summary>
+    /// Leaves a vine hanging on a platform already shown as fallen, because another player cut it, uncut. Another
+    /// player's nail still reaches the vine in this game, and cutting it would drop the fallen platform, its
+    /// collider already off, through the floor and out of the room.
+    /// </summary>
+    public static void OnVineCut(On.VinePlatformCut.orig_Cut orig, VinePlatformCut self) {
+        var platform = self.GetComponentInParent<VinePlatform>();
+        if (platform != null && ReflectionHelper.GetField<VinePlatform, bool>(platform, "activated") && !Falling(platform)) {
+            return;
+        }
+
+        orig(self);
+    }
+
+    // Only cutting the vine lets the body fall; it is kinematic while hanging and again once landed.
+    private static bool Falling(VinePlatform platform) {
+        var body = platform.GetComponent<UnityEngine.Rigidbody2D>();
+        return body != null && !body.isKinematic;
+    }
+
+    /// <summary>
     /// Hides a dream orb collected by another player and takes it off its plant's count, without the essence and
     /// effects of collecting it. Its load handler applies only once per room load, so it cannot be used here.
     /// </summary>
