@@ -1,6 +1,7 @@
 ﻿using Hkmp.Animation;
 using Hkmp.Networking.Client;
 using UnityEngine;
+using AnimationClip = Hkmp.Animation.AnimationClip;
 
 namespace Hkmp.Fsm;
 

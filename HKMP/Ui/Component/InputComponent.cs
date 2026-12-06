@@ -175,6 +175,17 @@ internal class InputComponent : Component, IInputComponent {
     /// <summary>
     /// Aligns the typed text and the placeholder to the left.
     /// </summary>
+    /// <summary>
+    /// Changes the width of the field, its line and its text, keeping its centre.
+    /// </summary>
+    public void SetWidth(float width) {
+        var rect = (RectTransform) GameObject.transform;
+        rect.sizeDelta = new Vector2(width, rect.sizeDelta.y);
+        var placeholder = (RectTransform) InputField.placeholder.transform;
+        placeholder.sizeDelta = new Vector2(width, placeholder.sizeDelta.y);
+        Text.rectTransform.sizeDelta = new Vector2(width - TextMargin * 2f, Text.rectTransform.sizeDelta.y);
+    }
+
     public void SetLeftAligned() {
         Text.alignment = TextAnchor.MiddleLeft;
         ((Text) InputField.placeholder).alignment = TextAnchor.MiddleLeft;

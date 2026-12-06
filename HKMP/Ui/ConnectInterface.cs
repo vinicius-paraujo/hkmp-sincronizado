@@ -20,14 +20,19 @@ internal class ConnectInterface {
     /// <summary>
     /// The width of the form and the widths of the address and port fields on its row.
     /// </summary>
-    private const float FormWidth = 440f;
-    private const float PortWidth = 110f;
-    private const float RowGap = 24f;
+    private const float FormWidth = 800f;
+    private const float PortWidth = 200f;
+    private const float RowGap = 40f;
 
     private const float LabelHeight = 30f;
-    private const int FieldFontSize = 28;
-    private const int LabelFontSize = 20;
-    private const int FeedbackFontSize = 20;
+    private const float FieldHeight = 56f;
+    private const int TitleFontSize = 64;
+    private const int TabFontSize = 36;
+    private const int FieldFontSize = 34;
+    private const int LabelFontSize = 22;
+    private const int HintFontSize = 30;
+    private const int ActionFontSize = 42;
+    private const int FeedbackFontSize = 24;
     private const float InputTextInset = 5f;
 
     /// <summary>
@@ -37,7 +42,8 @@ internal class ConnectInterface {
 
     private static readonly Color Text = new Color32(0xED, 0xE5, 0xED, 0xFF);
     private static readonly Color Amber = new Color32(0xEB, 0xB2, 0x3C, 0xFF);
-    private static readonly Color Muted = new Color32(0xED, 0xE5, 0xED, 0xB0);
+    private static readonly Color Muted = new Color32(0x9A, 0x9A, 0xA6, 0xFF);
+    private static readonly Color Caption = new Color32(0xC9, 0xC9, 0xD2, 0xFF);
     private static readonly Color Line = new Color32(0xED, 0xE5, 0xED, 0xD0);
 
     private readonly ModSettings _modSettings;
@@ -49,10 +55,13 @@ internal class ConnectInterface {
     private InputComponent _addressInput;
     private InputComponent _portInput;
 
+    private ITextComponent _nameLabel;
     private ITextComponent _addressLabel;
     private ITextComponent _portLabel;
-    private float _portJoinX;
-    private float _portHostX;
+    private Vector2 _portJoin;
+    private Vector2 _portHost;
+    private float _nameX;
+    private float _nameHostX;
     private Vector2 _feedbackJoinPosition;
     private Vector2 _feedbackHostPosition;
     private ITextComponent _hostHint;
@@ -170,32 +179,41 @@ internal class ConnectInterface {
     /// </summary>
     private void CreateConnectUi() {
         var x = 1920f / 2f;
-        var y = 820f;
         var line = LineSprites.Field;
+        var left = x - FormWidth / 2f;
 
         // The menu has several backgrounds, some of them bright, so the form brings its own soft shadow
         // ReSharper disable once ObjectCreationAsStatement
         new ImageComponent(_connectGroup, new Vector2(x, 630f), new Vector2(1300f, 1000f), LineSprites.Backing);
 
-        var title = new TextComponent(_connectGroup, new Vector2(x, 895f), new Vector2(FormWidth + 100f, 70f), "", 54);
+        var title = new TextComponent(_connectGroup, new Vector2(x, 930f), new Vector2(FormWidth + 200f, 90f), "", TitleFontSize);
         title.SetFont(FontManager.UITitleFont);
         title.SetColor(Text);
         _labels.Add((title, "title"));
 
-        _joinMode = ModeButton(x - 90f, y);
-        _hostMode = ModeButton(x + 90f, y);
+        const float tabsY = 738f;
+        _joinMode = ModeButton(x - 150f, tabsY);
+        _hostMode = ModeButton(x + 150f, tabsY);
         _joinMode.SetOnPress(() => SetHostMode(false));
         _hostMode.SetOnPress(() => SetHostMode(true));
-        _joinUnderline = new ImageComponent(_connectGroup, new Vector2(x - 90f, y - 22f), new Vector2(120f, 2f), LineSprites.Accent);
-        _hostUnderline = new ImageComponent(_connectGroup, new Vector2(x + 90f, y - 22f), new Vector2(120f, 2f), LineSprites.Accent);
-        y -= 66f;
+        _joinUnderline = new ImageComponent(_connectGroup, new Vector2(x - 150f, tabsY - 34f), new Vector2(220f, 2f), LineSprites.Underline);
+        _hostUnderline = new ImageComponent(_connectGroup, new Vector2(x + 150f, tabsY - 34f), new Vector2(220f, 2f), LineSprites.Underline);
 
-        Label(x, y, FormWidth, "name");
-        y -= LabelHeight + 12f;
+        // Two rows of fields. Joining asks for the name on the first and the address and port on the second;
+        // hosting needs no address, so the port joins the name on the first row.
+        const float firstLabelY = 644f;
+        const float firstFieldY = firstLabelY - LabelHeight / 2f - 8f - FieldHeight / 2f;
+        const float secondLabelY = firstFieldY - FieldHeight / 2f - 26f - LabelHeight / 2f;
+        const float secondFieldY = secondLabelY - LabelHeight / 2f - 8f - FieldHeight / 2f;
+
+        var nameHostWidth = FormWidth - PortWidth - RowGap;
+        _nameX = x;
+        _nameHostX = left + nameHostWidth / 2f;
+        _nameLabel = Label(x, firstLabelY, FormWidth, "name");
         _usernameInput = new InputComponent(
             _connectGroup,
-            new Vector2(x, y),
-            new Vector2(FormWidth, InputComponent.DefaultHeight),
+            new Vector2(x, firstFieldY),
+            new Vector2(FormWidth, FieldHeight),
             _modSettings.Username,
             "",
             line,
@@ -205,22 +223,20 @@ internal class ConnectInterface {
             onValidateInput: (_, _, addedChar) => char.IsLetterOrDigit(addedChar) ? addedChar : '\0'
         );
         Style(_usernameInput);
-        y -= InputComponent.DefaultHeight + 22f;
 
         var addressWidth = FormWidth - PortWidth - RowGap;
-        var addressX = x - FormWidth / 2f + addressWidth / 2f;
+        var addressX = left + addressWidth / 2f;
         var portX = x + FormWidth / 2f - PortWidth / 2f;
-        _portJoinX = portX;
-        _portHostX = x - FormWidth / 2f + PortWidth / 2f;
+        _portJoin = new Vector2(portX, secondFieldY);
+        _portHost = new Vector2(portX, firstFieldY);
 
-        _addressLabel = Label(addressX, y, addressWidth, "address");
-        _portLabel = Label(portX, y, PortWidth, "port");
-        y -= LabelHeight + 12f;
+        _addressLabel = Label(addressX, secondLabelY, addressWidth, "address");
+        _portLabel = Label(portX, secondLabelY, PortWidth, "port");
 
         _addressInput = new IpInputComponent(
             _connectGroup,
-            new Vector2(addressX, y),
-            new Vector2(addressWidth, InputComponent.DefaultHeight),
+            new Vector2(addressX, secondFieldY),
+            new Vector2(addressWidth, FieldHeight),
             _modSettings.ConnectAddress,
             "",
             line,
@@ -231,8 +247,8 @@ internal class ConnectInterface {
         var joinPort = _modSettings.ConnectPort;
         _portInput = new PortInputComponent(
             _connectGroup,
-            new Vector2(portX, y),
-            new Vector2(PortWidth, InputComponent.DefaultHeight),
+            _portJoin,
+            new Vector2(PortWidth, FieldHeight),
             joinPort == -1 ? "" : joinPort.ToString(),
             "",
             line,
@@ -240,34 +256,32 @@ internal class ConnectInterface {
         );
         Style(_portInput);
 
+        var hintY = firstFieldY - FieldHeight / 2f - 22f - LabelHeight / 2f;
         _hostHint = new TextComponent(
             _connectGroup,
-            new Vector2(x, y - InputComponent.DefaultHeight - 4f),
-            new Vector2(FormWidth, LabelHeight),
+            new Vector2(x, hintY),
+            new Vector2(FormWidth, LabelHeight + 6f),
             "",
-            LabelFontSize,
-            FontStyle.Normal,
+            HintFontSize,
+            FontStyle.Italic,
             TextAnchor.MiddleCenter
         );
-        ((TextComponent) _hostHint).SetFont(FontManager.UITitleFont);
-        _hostHint.SetColor(Text);
+        _hostHint.SetColor(Caption);
         _labels.Add((_hostHint, "hostHint"));
-        y -= InputComponent.DefaultHeight + 30f;
 
-        _connectionButton = ActionButton(x, y);
+        var joinActionY = secondFieldY - FieldHeight / 2f - 44f - 35f;
+        var hostActionY = hintY - LabelHeight / 2f - 36f - 35f;
+        _connectionButton = ActionButton(x, joinActionY);
         _connectionButton.SetOnPress(OnConnectButtonPressed);
-        // The host hint takes the line under the port, so this button and its feedback sit one line lower
-        var hostOffset = LabelHeight + 14f;
-        _serverButton = ActionButton(x, y - hostOffset);
+        _serverButton = ActionButton(x, hostActionY);
         _serverButton.SetOnPress(OnStartButtonPressed);
-        y -= ButtonComponent.DefaultHeight + 14f;
 
-        _feedbackJoinPosition = new Vector2(x, y);
-        _feedbackHostPosition = new Vector2(x, y - hostOffset);
+        _feedbackJoinPosition = new Vector2(x, joinActionY - 50f);
+        _feedbackHostPosition = new Vector2(x, hostActionY - 50f);
         _feedbackText = new TextComponent(
             _connectGroup,
-            new Vector2(x, y),
-            new Vector2(FormWidth, LabelHeight),
+            _feedbackJoinPosition,
+            new Vector2(FormWidth, LabelHeight * 2f),
             new Vector2(0.5f, 1f),
             "",
             FeedbackFontSize,
@@ -291,7 +305,7 @@ internal class ConnectInterface {
             TextAnchor.MiddleLeft
         );
         label.SetFont(FontManager.UITitleFont);
-        label.SetColor(Text);
+        label.SetColor(Caption);
         _labels.Add((label, key));
         return label;
     }
@@ -304,26 +318,30 @@ internal class ConnectInterface {
     private ButtonComponent ModeButton(float x, float y) => new ButtonComponent(
         _connectGroup,
         new Vector2(x, y),
-        new Vector2(150f, ButtonComponent.DefaultHeight),
+        new Vector2(260f, 50f),
         "",
         LineSprites.Clear,
         FontManager.UITitleFont,
         Text,
-        24
+        TabFontSize
     );
 
-    private ButtonComponent ActionButton(float x, float y) => new ButtonComponent(
-        _connectGroup,
-        new Vector2(x, y),
-        new Vector2(FormWidth, ButtonComponent.DefaultHeight + 8f),
-        "",
-        LineSprites.Clear,
-        FontManager.UITitleFont,
-        Text,
-        28
-    );
+    private ButtonComponent ActionButton(float x, float y) {
+        var button = new ButtonComponent(
+            _connectGroup,
+            new Vector2(x, y),
+            new Vector2(FormWidth - 200f, 70f),
+            "",
+            LineSprites.Clear,
+            FontManager.UITitleFont,
+            Text,
+            ActionFontSize
+        );
+        button.AddGameCursors();
+        return button;
+    }
 
-    private static string Action(string key) => $"<color=#EBB23C>•</color>   {ConnectionFeedback.Get(key)}   <color=#EBB23C>•</color>";
+    private static string Action(string key) => ConnectionFeedback.Get(key);
 
     /// <summary>
     /// Shows only what the selected mode needs. Hosting shares the name and port fields with joining.
@@ -334,9 +352,12 @@ internal class ConnectInterface {
         _joinUnderline.SetActive(!host);
         _hostUnderline.SetActive(host);
 
-        var portX = host ? _portHostX : _portJoinX;
-        _portLabel.SetPosition(new Vector2(portX + InputTextInset, _portLabel.GetPosition().y));
-        _portInput.SetPosition(new Vector2(portX, _portInput.GetPosition().y));
+        var nameX = host ? _nameHostX : _nameX;
+        _usernameInput.SetWidth(host ? FormWidth - PortWidth - RowGap : FormWidth);
+        _usernameInput.SetPosition(new Vector2(nameX, _usernameInput.GetPosition().y));
+        var port = host ? _portHost : _portJoin;
+        _portInput.SetPosition(port);
+        _portLabel.SetPosition(new Vector2(port.x + InputTextInset, (host ? _nameLabel : _addressLabel).GetPosition().y));
         _feedbackText.SetPosition(host ? _feedbackHostPosition : _feedbackJoinPosition);
 
         _addressLabel.SetActive(!host);
@@ -494,7 +515,7 @@ internal class ConnectInterface {
     private static class LineSprites {
         public static readonly MultiStateSprite Field = States(Draw(true));
         public static readonly MultiStateSprite Clear = States(Draw(false));
-        public static readonly Sprite Accent = Solid();
+        public static readonly Sprite Underline = FadedLine();
         public static readonly Sprite Backing = Feathered();
 
         // A wide shadow with no visible edge, so the backing reads as part of the scene and not as a box.
@@ -531,11 +552,17 @@ internal class ConnectInterface {
             return Sprite.Create(texture, new Rect(0, 0, 8, 8), Vector2.one / 2f, 100f, 0, SpriteMeshType.FullRect, new Vector4(3, 3, 3, 3));
         }
 
-        private static Sprite Solid() {
-            var texture = new Texture2D(1, 1, TextureFormat.ARGB32, false);
-            texture.SetPixel(0, 0, Amber);
+        // A white line that fades out at both ends, as under the game's selected tab.
+        private static Sprite FadedLine() {
+            const int width = 128;
+            var texture = new Texture2D(width, 1, TextureFormat.ARGB32, false);
+            for (var px = 0; px < width; px++) {
+                var t = (px + 0.5f) / width;
+                texture.SetPixel(px, 0, new Color(1f, 1f, 1f, Mathf.Sin(t * Mathf.PI)));
+            }
+
             texture.Apply();
-            return Sprite.Create(texture, new Rect(0, 0, 1, 1), Vector2.one / 2f);
+            return Sprite.Create(texture, new Rect(0, 0, width, 1), Vector2.one / 2f);
         }
     }
 }

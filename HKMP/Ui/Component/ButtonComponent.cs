@@ -162,6 +162,59 @@ internal class ButtonComponent : Component, IButtonComponent {
     /// <inheritdoc />
     public void SetText(string text) {
         _text.text = text;
+        PlaceCursors();
+    }
+
+    private RectTransform _leftCursor;
+    private RectTransform _rightCursor;
+
+    /// <summary>
+    /// Shows the game's own menu cursors on both sides of the label, copied from a button of the main menu so the
+    /// mod ships none of the game's art. Without a main menu button to copy, the button stays without cursors.
+    /// </summary>
+    public void AddGameCursors() {
+        var source = UIManager.instance == null || UIManager.instance.mainMenuScreen == null
+            ? null
+            : UIManager.instance.mainMenuScreen.GetComponentInChildren<MenuButton>(true);
+        if (source == null || source.leftCursor == null || source.rightCursor == null) {
+            return;
+        }
+
+        _leftCursor = CopyCursor(source.leftCursor);
+        _rightCursor = CopyCursor(source.rightCursor);
+        PlaceCursors();
+    }
+
+    private RectTransform CopyCursor(Animator original) {
+        var copy = Object.Instantiate(original.gameObject, GameObject.transform, false);
+        copy.AddComponent<ShownCursor>();
+        var rect = (RectTransform) copy.transform;
+        rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+        // The copies sit beside a larger label than the main menu's, so they are scaled to its height.
+        rect.localScale *= 0.45f;
+        return rect;
+    }
+
+    private void PlaceCursors() {
+        if (_leftCursor == null) {
+            return;
+        }
+
+        var offset = Mathf.Min(_text.preferredWidth, _text.rectTransform.sizeDelta.x) / 2f + 48f;
+        _leftCursor.anchoredPosition = new Vector2(-offset, 0f);
+        _rightCursor.anchoredPosition = new Vector2(offset, 0f);
+    }
+
+    /// <summary>
+    /// Keeps a copied cursor visible. Its animator forgets the trigger whenever the menu hides it, so the
+    /// trigger is set again each time it appears.
+    /// </summary>
+    private class ShownCursor : MonoBehaviour {
+        private void OnEnable() {
+            var animator = GetComponent<Animator>();
+            animator.ResetTrigger("hide");
+            animator.SetTrigger("show");
+        }
     }
 
     /// <summary>
