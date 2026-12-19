@@ -436,7 +436,10 @@ internal partial class Entity {
                 clientHealthManager.SetGeoLarge(0);
             }
 
-            addedComponentsString += " Death Invincibility";
+            // Every enemy with health may chase a player; the component stays idle on one that never does.
+            _components[EntityComponentType.EnemyTarget] = new EnemyTargetComponent(_netClient, Id, Object);
+
+            addedComponentsString += " Death Invincibility EnemyTarget";
         }
 
         var climber = Object.Client.GetComponent<Climber>();

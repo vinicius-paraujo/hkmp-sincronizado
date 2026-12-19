@@ -50,5 +50,8 @@ internal enum EntityComponentType : ushort {
     Kinematic,
 
     /// <summary>Everything the machines can set on the body, sent whole; see BodyState.</summary>
-    Body
+    Body,
+
+    /// <summary>The player an enemy is chasing, so the next scene host resumes the chase; see EnemyTargetComponent.</summary>
+    EnemyTarget
 }

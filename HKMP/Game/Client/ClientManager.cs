@@ -298,6 +298,7 @@ internal class ClientManager : IClientManager {
         _playerData = new Dictionary<ushort, ClientPlayerData>();
 
         _playerManager = new PlayerManager(serverSettings, _playerData);
+        KnightNames.Initialize(() => _username, _playerData);
         _animationManager = new AnimationManager(netClient, _playerManager);
         _mapManager = new MapManager(netClient, serverSettings);
 

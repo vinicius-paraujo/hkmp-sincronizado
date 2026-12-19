@@ -254,5 +254,9 @@ internal enum EntityType {
     SpinyHuskCorpse,
     // An object that is no enemy but whose machine acts on one, such as an arena summoner that brings an enemy in.
     // It is recognized by ControllerRule rather than by name. Like an arena controller, it has no replica.
-    Controller
+    Controller,
+    // The husk lying in a grave in the Resting Grounds, which rises when the knight comes near.
+    EntombedHusk,
+    // The heavier moss knight, whose machines are named apart from the Moss Knight's.
+    MossyVagabond
 }

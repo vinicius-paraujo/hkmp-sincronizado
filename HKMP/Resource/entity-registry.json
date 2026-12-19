@@ -424,7 +424,7 @@
     {
         "base_object_name": "Mushroom Baby",
         "type": "Shrumeling",
-        "fsm_name": "Mushroom Mini"
+        "fsm_name": "Shroom Mini"
     },
     {
         "base_object_name": "Mushroom Roller",
@@ -728,6 +728,21 @@
         "components": [
             "Music"
         ]
+    },
+    {
+        "base_object_name": "Moss Knight Fat",
+        "type": "MossyVagabond",
+        "fsm_name": "Attack"
+    },
+    {
+        "base_object_name": "Grave Zombie",
+        "type": "EntombedHusk",
+        "fsm_name": "Attack"
+    },
+    {
+        "base_object_name": "Zombie Myla",
+        "type": "HuskMiner",
+        "fsm_name": "Zombie Miner"
     },
     {
         "base_object_name": "Zombie Miner",

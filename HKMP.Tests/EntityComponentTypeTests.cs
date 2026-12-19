@@ -34,6 +34,7 @@ public class EntityComponentTypeTests {
         ["Health"] = 20,
         ["Kinematic"] = 21,
         ["Body"] = 22,
+        ["EnemyTarget"] = 23,
     };
 
     [Fact]
