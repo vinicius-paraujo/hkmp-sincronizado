@@ -425,30 +425,7 @@ internal static class EntityFsmActions {
             return false;
         }
 
-        var position = Vector3.zero;
-        var euler = Vector3.up;
-
-        var spawnPoint = action.spawnPoint.Value;
-        if (spawnPoint != null) {
-            position = spawnPoint.transform.position;
-            if (!action.position.IsNone) {
-                position += action.position.Value;
-            }
-
-            if (!action.rotation.IsNone) {
-                euler = action.rotation.Value;
-            } else {
-                euler = spawnPoint.transform.eulerAngles;
-            }
-        } else {
-            if (!action.position.IsNone) {
-                position = action.position.Value;
-            }
-
-            if (!action.rotation.IsNone) {
-                euler = action.rotation.Value;
-            }
-        }
+        var (position, euler) = PoseOf(action);
 
         data.Packet.Write(position.x);
         data.Packet.Write(position.y);
@@ -462,21 +439,31 @@ internal static class EntityFsmActions {
     }
 
     private static void ApplyNetworkDataFromAction(EntityNetworkData data, SpawnObjectFromGlobalPool action) {
-        var position = new Vector3(
-            data.Packet.ReadFloat(),
-            data.Packet.ReadFloat(),
-            data.Packet.ReadFloat()
-        );
-        var euler = new Vector3(
-            data.Packet.ReadFloat(),
-            data.Packet.ReadFloat(),
-            data.Packet.ReadFloat()
-        );
+        // Initializing a replica runs its first states without data from the host, so it spawns where the action
+        // itself would.
+        Vector3 position;
+        Vector3 euler;
+        if (data == null) {
+            (position, euler) = PoseOf(action);
+        } else {
+            position = new Vector3(data.Packet.ReadFloat(), data.Packet.ReadFloat(), data.Packet.ReadFloat());
+            euler = new Vector3(data.Packet.ReadFloat(), data.Packet.ReadFloat(), data.Packet.ReadFloat());
+        }
 
         if (action.gameObject != null) {
             var spawnedObject = action.gameObject.Value.Spawn(position, Quaternion.Euler(euler));
             action.storeObject.Value = spawnedObject;
         }
+    }
+
+    private static (Vector3 Position, Vector3 Euler) PoseOf(SpawnObjectFromGlobalPool action) {
+        var spawnPoint = action.spawnPoint.Value;
+        return SpawnPose.Of(
+            spawnPoint != null ? (Vector3?) spawnPoint.transform.position : null,
+            spawnPoint != null ? spawnPoint.transform.eulerAngles : Vector3.zero,
+            action.position.IsNone ? null : (Vector3?) action.position.Value,
+            action.rotation.IsNone ? null : (Vector3?) action.rotation.Value
+        );
     }
 
     #endregion
