@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Hkmp.Networking;
 using Hkmp.Networking.Packet;
 using Hkmp.Networking.Packet.Data;
 using Xunit;
@@ -51,6 +52,21 @@ public class PacketDataTests {
         read.ReadData(Reread(written));
         Assert.Equal(12, read.Id);
         Assert.Equal(345, read.Rtt);
+    }
+
+    [Fact]
+    public void An_invalid_addon_response_carries_the_server_addon_list() {
+        var written = new Packet();
+        var serverInfo = new ServerInfo { ConnectionResult = ServerConnectionResult.InvalidAddons };
+        serverInfo.AddonData.Add(new AddonData("Sincroniza", "1.2"));
+        serverInfo.WriteData(written);
+
+        var read = new ServerInfo();
+        read.ReadData(Reread(written));
+
+        var addon = Assert.Single(read.AddonData);
+        Assert.Equal("Sincroniza", addon.Identifier);
+        Assert.Equal("1.2", addon.Version);
     }
 
     [Fact]

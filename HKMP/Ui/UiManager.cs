@@ -695,8 +695,14 @@ internal class UiManager : IUiManager {
     /// Callback method for when the client fails to connect.
     /// </summary>
     /// <param name="result">The result of the failed connection.</param>
-    public void OnFailedConnect(ConnectionFailedResult result) {
-        _connectInterface.OnFailedConnect(result);
+    /// <param name="addonFeedbackKey">The specific addon mismatch message, if one was identified.</param>
+    /// <param name="addonFeedbackArguments">Arguments to insert into the addon mismatch message.</param>
+    public void OnFailedConnect(
+        ConnectionFailedResult result,
+        string addonFeedbackKey = null,
+        string[] addonFeedbackArguments = null
+    ) {
+        _connectInterface.OnFailedConnect(result, addonFeedbackKey, addonFeedbackArguments);
     }
 
     /// <summary>

@@ -141,11 +141,21 @@ internal class ConnectInterface {
     /// Callback method for when the client fails to connect.
     /// </summary>
     /// <param name="result">The result of the failed connection.</param>
-    public void OnFailedConnect(ConnectionFailedResult result) {
+    /// <param name="addonFeedbackKey">The specific addon mismatch message, if one was identified.</param>
+    /// <param name="addonFeedbackArguments">Arguments to insert into the addon mismatch message.</param>
+    public void OnFailedConnect(
+        ConnectionFailedResult result,
+        string addonFeedbackKey = null,
+        string[] addonFeedbackArguments = null
+    ) {
         switch (result.Reason) {
-            case ConnectionFailedReason.InvalidAddons:
-                ShowFeedback(Amber, "versionMismatch");
+            case ConnectionFailedReason.InvalidAddons: {
+                var key = addonFeedbackKey ?? "addonMismatch";
+                var arguments = addonFeedbackArguments ?? System.Array.Empty<string>();
+                var addonMismatchMessage = string.Format(ConnectionFeedback.Get(key), arguments);
+                ShowFeedbackText(Amber, addonMismatchMessage);
                 break;
+            }
             case ConnectionFailedReason.SocketException:
             case ConnectionFailedReason.IOException:
                 ShowFeedback(Amber, "internalError");
@@ -457,6 +467,10 @@ internal class ConnectInterface {
     /// Shows a translated message and marks the fields it refers to.
     /// </summary>
     private void ShowFeedback(Color color, string key, params InputComponent[] fields) {
+        ShowFeedbackText(color, ConnectionFeedback.Get(key), fields);
+    }
+
+    private void ShowFeedbackText(Color color, string message, params InputComponent[] fields) {
         ClearFeedback();
 
         foreach (var field in fields) {
@@ -464,7 +478,7 @@ internal class ConnectInterface {
         }
 
         _feedbackText.SetColor(color);
-        _feedbackText.SetText(ConnectionFeedback.Get(key));
+        _feedbackText.SetText(message);
         _feedbackText.SetActive(true);
 
         _feedbackHideCoroutine = MonoBehaviourUtil.Instance.StartCoroutine(WaitHideFeedbackText());

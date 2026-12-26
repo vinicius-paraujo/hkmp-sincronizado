@@ -37,7 +37,7 @@ internal class ServerInfo : IPacketData {
     /// <summary>
     /// List of addon data that the server uses.
     /// </summary>
-    public List<AddonData> AddonData { get; set; }
+    public List<AddonData> AddonData { get; set; } = new List<AddonData>();
 
     /// <summary>
     /// The order in which the addons have been assigned IDs.

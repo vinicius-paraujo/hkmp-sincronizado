@@ -671,17 +671,26 @@ internal class ClientManager : IClientManager {
     /// </summary>
     /// <param name="result">The result of the failed connection.</param>
     private void OnConnectFailed(ConnectionFailedResult result) {
-        _uiManager.OnFailedConnect(result);
+        AddonMismatchDiagnostic addonMismatchDiagnostic = null;
 
         if (result.Reason == ConnectionFailedReason.InvalidAddons) {
+            var serverAddonData = ((ConnectionInvalidAddonsResult) result).AddonData;
+            var loadedClientAddonData = new List<AddonData>();
+            foreach (var addon in _addonManager.GetLoadedAddons()) {
+                if (addon.NeedsNetwork) {
+                    loadedClientAddonData.Add(new AddonData(addon.GetName(), addon.GetVersion()));
+                }
+            }
+
+            var clientAddonData = _addonManager.GetNetworkedAddonData();
+            addonMismatchDiagnostic = AddonMismatchDiagnostic.Determine(
+                serverAddonData,
+                loadedClientAddonData,
+                clientAddonData
+            );
+
             // Inform the user of the correct addons that the server needs
             UiManager.InternalChatBox.AddMessage("Server requires the following addons:");
-
-            // Keep track of addons that the client has that the server does not, by removing all addons
-            // that the server reports to have
-            var clientAddonData = _addonManager.GetNetworkedAddonData();
-            var serverAddonData = ((ConnectionInvalidAddonsResult) result).AddonData;
-
             // First check for each of the addons that the server has, whether the client has them or not
             foreach (var addonData in serverAddonData) {
                 var addonName = addonData.Identifier;
@@ -712,6 +721,12 @@ internal class ClientManager : IClientManager {
                 }
             }
         }
+
+        _uiManager.OnFailedConnect(
+            result,
+            addonMismatchDiagnostic?.FeedbackKey,
+            addonMismatchDiagnostic?.FeedbackArguments
+        );
     }
 
     /// <summary>
