@@ -56,16 +56,23 @@ internal class SwitchComponent : FormPartComponent {
     /// </summary>
     public void SetOn(bool on) {
         _isOn = on;
+        State.SetOn(on);
         Refresh();
     }
 
     /// <inheritdoc />
     protected override void Refresh() {
-        var color = _isOn ? OnColor : IsHover ? Color.white : OffColor;
+        // The hidden state is drawn while the part is still being built
+        if (_state == null) {
+            return;
+        }
+
+        var resting = Color.Lerp(OffColor, Color.white, State.Hover);
+        var color = Color.Lerp(resting, OnColor, State.On);
         _state.text = _isOn ? _onText : _offText;
-        _state.color = _isOn || IsHover ? Color.white : OffColor;
+        _state.color = Color.Lerp(resting, Color.white, State.On);
         _frame.color = color;
         _knob.color = color;
-        _knob.rectTransform.anchoredPosition = new Vector2(_frameX + (_isOn ? KnobTravel : -KnobTravel), 0f);
+        _knob.rectTransform.anchoredPosition = new Vector2(_frameX + Mathf.Lerp(-KnobTravel, KnobTravel, State.On), 0f);
     }
 }

@@ -14,9 +14,9 @@ internal abstract class FormPartComponent : Component {
     private readonly Vector2 _size;
 
     /// <summary>
-    /// Whether the mouse is over the part.
+    /// The state of the part, eased as it changes.
     /// </summary>
-    protected bool IsHover { get; private set; }
+    protected Transition State { get; }
 
     /// <summary>
     /// The action that is executed when the part is pressed.
@@ -27,13 +27,15 @@ internal abstract class FormPartComponent : Component {
         : base(componentGroup, position, size) {
         _size = size;
 
+        State = Transition.Add(GameObject, () => Refresh());
+
         // Invisible, but it takes the mouse over the whole part
         var area = GameObject.AddComponent<Image>();
         area.sprite = FormSprites.Clear.Neutral;
 
         var eventTrigger = GameObject.AddComponent<EventTrigger>();
-        AddEventTrigger(eventTrigger, EventTriggerType.PointerEnter, _ => SetHover(true));
-        AddEventTrigger(eventTrigger, EventTriggerType.PointerExit, _ => SetHover(false));
+        AddEventTrigger(eventTrigger, EventTriggerType.PointerEnter, _ => State.SetHover(true));
+        AddEventTrigger(eventTrigger, EventTriggerType.PointerExit, _ => State.SetHover(false));
         AddEventTrigger(eventTrigger, EventTriggerType.PointerClick, _ => _onPress?.Invoke());
     }
 
@@ -45,20 +47,8 @@ internal abstract class FormPartComponent : Component {
         _onPress = action;
     }
 
-    /// <inheritdoc />
-    public override void SetGroupActive(bool groupActive) {
-        base.SetGroupActive(groupActive);
-        ForgetHover();
-    }
-
-    /// <inheritdoc />
-    public override void SetActive(bool active) {
-        base.SetActive(active);
-        ForgetHover();
-    }
-
     /// <summary>
-    /// Applies the colors and images of the current state.
+    /// Draws the current state.
     /// </summary>
     protected abstract void Refresh();
 
@@ -105,17 +95,5 @@ internal abstract class FormPartComponent : Component {
         child.transform.SetParent(GameObject.transform, false);
         Object.DontDestroyOnLoad(child);
         return child;
-    }
-
-    private void SetHover(bool hover) {
-        IsHover = hover;
-        Refresh();
-    }
-
-    // A part hidden under the mouse never hears that the mouse left it
-    private void ForgetHover() {
-        if (IsHover && GameObject != null && !GameObject.activeSelf) {
-            SetHover(false);
-        }
     }
 }

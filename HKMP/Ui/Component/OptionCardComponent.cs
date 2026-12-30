@@ -19,16 +19,20 @@ internal class OptionCardComponent : FormPartComponent {
 
     private readonly Image _fill;
     private readonly Image _line;
+    private readonly Image _chosenLine;
     private readonly Image _mark;
+    private readonly Image _chosenMark;
     private readonly Text _name;
     private readonly Text _description;
-    private bool _chosen;
 
     public OptionCardComponent(ComponentGroup componentGroup, Vector2 position, Vector2 size)
         : base(componentGroup, position, size) {
         _fill = AddImage(Vector2.zero, size, FormSprites.CardFill);
         _line = AddImage(Vector2.zero, size, FormSprites.CardLine);
-        _mark = AddImage(new Vector2(39f - size.x / 2f, size.y / 2f - 39f), new Vector2(28f, 28f), FormSprites.DiamondLine);
+        _chosenLine = AddImage(Vector2.zero, size, FormSprites.CardSelectedLine);
+        var markPosition = new Vector2(39f - size.x / 2f, size.y / 2f - 39f);
+        _mark = AddImage(markPosition, new Vector2(28f, 28f), FormSprites.DiamondLine);
+        _chosenMark = AddImage(markPosition, new Vector2(28f, 28f), FormSprites.DiamondChosen);
 
         var width = size.x - TextLeft - TextRight;
         _name = AddText(TextLeft, 20f, new Vector2(width, 36f), FontManager.UITitleFont, 26, TextAnchor.MiddleLeft);
@@ -47,20 +51,29 @@ internal class OptionCardComponent : FormPartComponent {
     /// <summary>
     /// Sets whether this is the chosen option.
     /// </summary>
-    public void SetChosen(bool chosen) {
-        _chosen = chosen;
-        Refresh();
-    }
+    public void SetChosen(bool chosen) => State.SetOn(chosen);
 
     /// <inheritdoc />
     protected override void Refresh() {
-        var text = _chosen || IsHover ? Color.white : OtherText;
+        // The hidden state is drawn while the part is still being built
+        if (_description == null) {
+            return;
+        }
+
+        var chosen = State.On;
+        var text = Color.Lerp(OtherText, Color.white, Mathf.Max(chosen, State.Hover));
         _name.color = text;
         _description.color = text;
-        _fill.color = _chosen ? ChosenFill : OtherFill;
-        _line.sprite = _chosen ? FormSprites.CardSelectedLine : FormSprites.CardLine;
-        _line.color = _chosen ? ChosenLine : IsHover ? OtherText : OtherLine;
-        _mark.sprite = _chosen ? FormSprites.DiamondChosen : FormSprites.DiamondLine;
-        _mark.color = _chosen ? ChosenLine : text;
+        _fill.color = Color.Lerp(OtherFill, ChosenFill, chosen);
+        _line.color = Faded(Color.Lerp(OtherLine, OtherText, State.Hover), 1f - chosen);
+        _chosenLine.color = Faded(ChosenLine, chosen);
+        _mark.color = Faded(text, 1f - chosen);
+        _chosenMark.color = Faded(ChosenLine, chosen);
+        _chosenMark.rectTransform.localScale = Vector3.one * Mathf.Lerp(0.4f, 1f, chosen);
+    }
+
+    private static Color Faded(Color color, float opacity) {
+        color.a *= opacity;
+        return color;
     }
 }

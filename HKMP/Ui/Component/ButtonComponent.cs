@@ -130,6 +130,7 @@ internal class ButtonComponent : Component, IButtonComponent {
 
             if (_interactable) {
                 _image.sprite = bgSprite.Hover;
+                ReplayCursors();
             }
         });
         AddEventTrigger(eventTrigger, EventTriggerType.PointerExit, data => {
@@ -151,6 +152,7 @@ internal class ButtonComponent : Component, IButtonComponent {
             if (_interactable) {
                 if (_isHover) {
                     _image.sprite = bgSprite.Hover;
+                    Flash();
                     _onPress?.Invoke();
                 } else {
                     _image.sprite = bgSprite.Neutral;
@@ -165,12 +167,18 @@ internal class ButtonComponent : Component, IButtonComponent {
         PlaceCursors();
     }
 
+    /// <summary>
+    /// The size of what is copied from the main menu, whose label is larger than the button's.
+    /// </summary>
+    private const float GameScale = 0.45f;
+
     private RectTransform _leftCursor;
     private RectTransform _rightCursor;
+    private Animator _flash;
 
     /// <summary>
-    /// Shows the game's own menu cursors on both sides of the label, copied from a button of the main menu so the
-    /// mod ships none of the game's art. Without a main menu button to copy, the button stays without cursors.
+    /// Shows the game's own menu cursors on both sides of the label and its flash when pressed, copied from a button
+    /// of the main menu so the mod ships none of the game's art. Without a main menu button to copy, the button stays without cursors.
     /// </summary>
     public void AddGameCursors() {
         var source = UIManager.instance == null || UIManager.instance.mainMenuScreen == null
@@ -183,6 +191,40 @@ internal class ButtonComponent : Component, IButtonComponent {
         _leftCursor = CopyCursor(source.leftCursor);
         _rightCursor = CopyCursor(source.rightCursor);
         PlaceCursors();
+
+        if (source.flashEffect != null) {
+            // Beside the button instead of in it, so the flash still plays when the press hides the form. The flash
+            // stretches to its parent, which therefore gets the size of the game's button.
+            var frame = new GameObject("Flash", typeof(RectTransform));
+            Object.DontDestroyOnLoad(frame);
+            frame.transform.SetParent(GameObject.transform.parent, false);
+            frame.transform.position = GameObject.transform.position;
+            frame.transform.localScale = Vector3.one * GameScale;
+            ((RectTransform) frame.transform).sizeDelta = ((RectTransform) source.transform).rect.size;
+            _flash = Object.Instantiate(source.flashEffect.gameObject, frame.transform, false).GetComponent<Animator>();
+        }
+    }
+
+    // Opens the cursors again, as the game does on the button the mouse reaches
+    private void ReplayCursors() {
+        if (_leftCursor == null) {
+            return;
+        }
+
+        foreach (var cursor in new[] { _leftCursor, _rightCursor }) {
+            var animator = cursor.GetComponent<Animator>();
+            animator.Rebind();
+            animator.SetTrigger("show");
+        }
+    }
+
+    private void Flash() {
+        if (_flash == null) {
+            return;
+        }
+
+        _flash.ResetTrigger("Flash");
+        _flash.SetTrigger("Flash");
     }
 
     private RectTransform CopyCursor(Animator original) {
@@ -190,8 +232,7 @@ internal class ButtonComponent : Component, IButtonComponent {
         copy.AddComponent<ShownCursor>();
         var rect = (RectTransform) copy.transform;
         rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-        // The copies sit beside a larger label than the main menu's, so they are scaled to its height.
-        rect.localScale *= 0.45f;
+        rect.localScale *= GameScale;
         return rect;
     }
 

@@ -1,3 +1,4 @@
+using Hkmp.Ui.Component;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -12,6 +13,7 @@ internal class QuietBackButton : MonoBehaviour, IPointerEnterHandler, IPointerEx
     private static readonly Color Resting = new Color32(0xFF, 0xFF, 0xFF, 0xB8);
 
     private Text _label;
+    private Transition _state;
 
     /// <summary>
     /// Applies the look to a button.
@@ -32,17 +34,15 @@ internal class QuietBackButton : MonoBehaviour, IPointerEnterHandler, IPointerEx
     private void Awake() {
         _label = GetComponentInChildren<Text>(true);
         _label.color = Resting;
+        _state = Transition.Add(gameObject, () => _label.color = Color.Lerp(Resting, Color.white, _state.Hover));
     }
 
     // The player can change the game's language while the game runs
     private void OnEnable() => _label.text = Language.Language.Get("NAV_BACK", "MainMenu");
 
-    // A button hidden under the mouse never hears that the mouse left it
-    private void OnDisable() => _label.color = Resting;
+    /// <inheritdoc />
+    public void OnPointerEnter(PointerEventData eventData) => _state.SetHover(true);
 
     /// <inheritdoc />
-    public void OnPointerEnter(PointerEventData eventData) => _label.color = Color.white;
-
-    /// <inheritdoc />
-    public void OnPointerExit(PointerEventData eventData) => _label.color = Resting;
+    public void OnPointerExit(PointerEventData eventData) => _state.SetHover(false);
 }
