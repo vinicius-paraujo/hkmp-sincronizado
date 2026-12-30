@@ -49,8 +49,12 @@ internal class ModSettings {
     /// <summary>
     /// Whether full synchronisation of bosses, enemies, worlds, and saves is enabled.
     /// </summary>
+    /// <remarks>
+    /// On by default, so a settings file that is missing or lacks this value still hosts a shared world. Without it,
+    /// every player who joins is asked for a save of their own and each game runs its own enemies.
+    /// </remarks>
     // ReSharper disable once AutoPropertyCanBeMadeGetOnly.Global
-    public bool FullSynchronisation { get; set; }
+    public bool FullSynchronisation { get; set; } = true;
 
     /// <summary>
     /// The last used server settings in a hosted server.

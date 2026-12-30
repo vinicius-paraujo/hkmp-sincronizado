@@ -19,3 +19,13 @@ namespace UnityEngine.SceneManagement { public class Scene { public Scene(string
 namespace Hkmp.Game.Client.Entity {
  internal static class EntityRegistry { public static int Lookups; public static bool TryGetEntry(UnityEngine.GameObject obj,out object entry) { Lookups++; entry=null; return obj.Managed; } }
 }
+// The settings hold the keybinds and the server's rules, which need the game or HKMP's menu to exist.
+namespace Hkmp.Menu { public class Keybinds { } }
+namespace Hkmp.Game.Settings { public class ServerSettings { } }
+namespace Modding.Converters {
+ public class PlayerActionSetConverter : Newtonsoft.Json.JsonConverter {
+  public override bool CanConvert(System.Type type) => type == typeof(Hkmp.Menu.Keybinds);
+  public override object ReadJson(Newtonsoft.Json.JsonReader reader, System.Type type, object existing, Newtonsoft.Json.JsonSerializer serializer) { reader.Skip(); return existing; }
+  public override void WriteJson(Newtonsoft.Json.JsonWriter writer, object value, Newtonsoft.Json.JsonSerializer serializer) => writer.WriteNull();
+ }
+}

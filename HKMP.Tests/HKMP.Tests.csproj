@@ -51,6 +51,7 @@
 <Compile Include="../HKMP/Math/Vector2.cs" Link="Production/Vector2.cs" />
 <Compile Include="../HKMP/Math/Vector3.cs" Link="Production/Vector3.cs" />
 <Compile Include="../HKMP/Networking/Chunk/ChunkSender.cs" Link="Production/ChunkSender.cs" />
+<Compile Include="../HKMP/Game/Settings/ModSettings.cs" Link="Production/ModSettings.cs" />
 <Compile Include="../HKMP/Ui/SaveSlotSelection.cs" Link="Production/SaveSlotSelection.cs" />
 <Compile Include="../HKMP/Game/Client/Entity/KnownDeaths.cs" Link="Production/KnownDeaths.cs" />
 <Compile Include="../HKMP/Game/Client/Entity/EntityType.cs" Link="Production/EntityType.cs" />
