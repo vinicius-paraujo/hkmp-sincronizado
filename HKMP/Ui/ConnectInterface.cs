@@ -20,9 +20,23 @@ internal class ConnectInterface {
     /// <summary>
     /// The width of the form and the widths of the address and port fields on its row.
     /// </summary>
-    private const float FormWidth = 800f;
+    private const float FormWidth = 970f;
     private const float PortWidth = 200f;
     private const float RowGap = 40f;
+
+    private const float CenterX = 1920f / 2f;
+    private const float FormLeft = CenterX - FormWidth / 2f;
+    private const float FormRight = CenterX + FormWidth / 2f;
+
+    /// <summary>
+    /// The width of the port field in the host mode, at the end of its own row.
+    /// </summary>
+    private const float PortHostWidth = 124f;
+
+    /// <summary>
+    /// The width of the feedback, wider than the form so its short messages fit on one line.
+    /// </summary>
+    private const float FeedbackWidth = 1300f;
 
     private const float LabelHeight = 30f;
     private const float FieldHeight = 56f;
@@ -30,10 +44,15 @@ internal class ConnectInterface {
     private const int TabFontSize = 36;
     private const int FieldFontSize = 34;
     private const int LabelFontSize = 22;
-    private const int HintFontSize = 30;
-    private const int ActionFontSize = 42;
+    private const int SectionFontSize = 30;
+    private const int NoteFontSize = 24;
+    private const int ActionFontSize = 46;
     private const int FeedbackFontSize = 24;
-    private const float InputTextInset = 5f;
+
+    /// <summary>
+    /// The port offered to a host that never chose one.
+    /// </summary>
+    private const string DefaultPort = "26950";
 
     /// <summary>
     /// The time in seconds to hide the feedback text after it appeared.
@@ -42,8 +61,8 @@ internal class ConnectInterface {
 
     private static readonly Color Text = new Color32(0xED, 0xE5, 0xED, 0xFF);
     private static readonly Color Amber = new Color32(0xEB, 0xB2, 0x3C, 0xFF);
-    private static readonly Color Muted = new Color32(0x9A, 0x9A, 0xA6, 0xFF);
-    private static readonly Color Caption = new Color32(0xC9, 0xC9, 0xD2, 0xFF);
+    private static readonly Color Muted = new Color32(0xFF, 0xFF, 0xFF, 0xA6);
+    private static readonly Color Caption = new Color32(0xFF, 0xFF, 0xFF, 0xD0);
     private static readonly Color Line = new Color32(0xED, 0xE5, 0xED, 0xD0);
 
     private readonly ModSettings _modSettings;
@@ -55,16 +74,21 @@ internal class ConnectInterface {
     private InputComponent _addressInput;
     private InputComponent _portInput;
 
-    private ITextComponent _nameLabel;
-    private ITextComponent _addressLabel;
-    private ITextComponent _portLabel;
+    /// <summary>
+    /// What only one of the modes shows.
+    /// </summary>
+    private readonly List<IComponent> _joinOnly = new List<IComponent>();
+    private readonly List<IComponent> _hostOnly = new List<IComponent>();
+
     private Vector2 _portJoin;
     private Vector2 _portHost;
-    private float _nameX;
-    private float _nameHostX;
     private Vector2 _feedbackJoinPosition;
     private Vector2 _feedbackHostPosition;
-    private ITextComponent _hostHint;
+    private TextComponent _portDefault;
+    private OptionCardComponent _globalCard;
+    private OptionCardComponent _roomCard;
+    private SwitchComponent _pvpSwitch;
+    private bool _hosting;
     private ButtonComponent _joinMode;
     private ButtonComponent _hostMode;
     private ImageComponent _joinUnderline;
@@ -115,6 +139,9 @@ internal class ConnectInterface {
             text.SetText(ConnectionFeedback.Get(key));
         }
 
+        _globalCard.SetTexts(ConnectionFeedback.Get("balanceGlobal"), ConnectionFeedback.Get("balanceGlobalText"));
+        _roomCard.SetTexts(ConnectionFeedback.Get("balanceRoom"), ConnectionFeedback.Get("balanceRoomText"));
+        _pvpSwitch.SetTexts(ConnectionFeedback.Get("on"), ConnectionFeedback.Get("off"));
         _joinMode.SetText(ConnectionFeedback.Get("join"));
         _hostMode.SetText(ConnectionFeedback.Get("host"));
         _serverButton.SetText(Action("open"));
@@ -185,45 +212,33 @@ internal class ConnectInterface {
     }
 
     /// <summary>
-    /// Create the connection UI.
+    /// Create the connection UI. Both modes share the title, the tabs and the name; joining then asks for the address
+    /// and port, and hosting for the options of the server.
     /// </summary>
     private void CreateConnectUi() {
-        var x = 1920f / 2f;
-        var line = LineSprites.Field;
-        var left = x - FormWidth / 2f;
-
-        var title = new TextComponent(_connectGroup, new Vector2(x, 930f), new Vector2(FormWidth + 200f, 90f), "", TitleFontSize);
+        var title = new TextComponent(_connectGroup, new Vector2(CenterX, 998f), new Vector2(FormWidth, 90f), "", TitleFontSize);
         title.SetFont(FontManager.UITitleFont);
         title.RemoveOutline();
         title.SetColor(Text);
         _labels.Add((title, "title"));
 
-        const float tabsY = 738f;
-        _joinMode = ModeButton(x - 150f, tabsY);
-        _hostMode = ModeButton(x + 150f, tabsY);
+        const float tabsY = 911f;
+        _joinMode = ModeButton(CenterX - 138f, tabsY);
+        _hostMode = ModeButton(CenterX + 138f, tabsY);
         _joinMode.SetOnPress(() => SetHostMode(false));
         _hostMode.SetOnPress(() => SetHostMode(true));
-        _joinUnderline = new ImageComponent(_connectGroup, new Vector2(x - 150f, tabsY - 34f), new Vector2(220f, 2f), LineSprites.Underline);
-        _hostUnderline = new ImageComponent(_connectGroup, new Vector2(x + 150f, tabsY - 34f), new Vector2(220f, 2f), LineSprites.Underline);
+        _joinUnderline = new ImageComponent(_connectGroup, new Vector2(CenterX - 138f, tabsY - 34f), new Vector2(202f, 2f), FormSprites.Solid);
+        _hostUnderline = new ImageComponent(_connectGroup, new Vector2(CenterX + 138f, tabsY - 34f), new Vector2(202f, 2f), FormSprites.Solid);
 
-        // Two rows of fields. Joining asks for the name on the first and the address and port on the second;
-        // hosting needs no address, so the port joins the name on the first row.
-        const float firstLabelY = 644f;
-        const float firstFieldY = firstLabelY - LabelHeight / 2f - 8f - FieldHeight / 2f;
-        const float secondLabelY = firstFieldY - FieldHeight / 2f - 26f - LabelHeight / 2f;
-        const float secondFieldY = secondLabelY - LabelHeight / 2f - 8f - FieldHeight / 2f;
-
-        var nameHostWidth = FormWidth - PortWidth - RowGap;
-        _nameX = x;
-        _nameHostX = left + nameHostWidth / 2f;
-        _nameLabel = Label(x, firstLabelY, FormWidth, "name");
+        const float nameLabelY = 825f;
+        Label(CenterX, nameLabelY, FormWidth, "name");
         _usernameInput = new InputComponent(
             _connectGroup,
-            new Vector2(x, firstFieldY),
+            new Vector2(CenterX, FieldBelow(nameLabelY)),
             new Vector2(FormWidth, FieldHeight),
             _modSettings.Username,
             "",
-            line,
+            FormSprites.Field,
             FontManager.UIFontRegular,
             FieldFontSize,
             characterLimit: 20,
@@ -231,65 +246,13 @@ internal class ConnectInterface {
         );
         Style(_usernameInput);
 
-        var addressWidth = FormWidth - PortWidth - RowGap;
-        var addressX = left + addressWidth / 2f;
-        var portX = x + FormWidth / 2f - PortWidth / 2f;
-        _portJoin = new Vector2(portX, secondFieldY);
-        _portHost = new Vector2(portX, firstFieldY);
+        CreateJoinForm();
+        CreateHostForm();
 
-        _addressLabel = Label(addressX, secondLabelY, addressWidth, "address");
-        _portLabel = Label(portX, secondLabelY, PortWidth, "port");
-
-        _addressInput = new IpInputComponent(
-            _connectGroup,
-            new Vector2(addressX, secondFieldY),
-            new Vector2(addressWidth, FieldHeight),
-            _modSettings.ConnectAddress,
-            "",
-            line,
-            FieldFontSize
-        );
-        Style(_addressInput);
-
-        var joinPort = _modSettings.ConnectPort;
-        _portInput = new PortInputComponent(
-            _connectGroup,
-            _portJoin,
-            new Vector2(PortWidth, FieldHeight),
-            joinPort == -1 ? "" : joinPort.ToString(),
-            "",
-            line,
-            FieldFontSize
-        );
-        Style(_portInput);
-
-        var hintY = firstFieldY - FieldHeight / 2f - 22f - LabelHeight / 2f;
-        _hostHint = new TextComponent(
-            _connectGroup,
-            new Vector2(x, hintY),
-            new Vector2(FormWidth, LabelHeight + 6f),
-            "",
-            HintFontSize,
-            FontStyle.Italic,
-            TextAnchor.MiddleCenter
-        );
-        _hostHint.SetColor(Caption);
-        ((TextComponent) _hostHint).RemoveOutline();
-        _labels.Add((_hostHint, "hostHint"));
-
-        var joinActionY = secondFieldY - FieldHeight / 2f - 44f - 35f;
-        var hostActionY = hintY - LabelHeight / 2f - 36f - 35f;
-        _connectionButton = ActionButton(x, joinActionY);
-        _connectionButton.SetOnPress(OnConnectButtonPressed);
-        _serverButton = ActionButton(x, hostActionY);
-        _serverButton.SetOnPress(OnStartButtonPressed);
-
-        _feedbackJoinPosition = new Vector2(x, joinActionY - 50f);
-        _feedbackHostPosition = new Vector2(x, hostActionY - 50f);
         _feedbackText = new TextComponent(
             _connectGroup,
             _feedbackJoinPosition,
-            new Vector2(FormWidth, LabelHeight * 2f),
+            new Vector2(FeedbackWidth, LabelHeight * 2f),
             new Vector2(0.5f, 1f),
             "",
             FeedbackFontSize,
@@ -303,11 +266,124 @@ internal class ConnectInterface {
         RefreshLanguage();
     }
 
+    /// <summary>
+    /// Creates what only joining shows, and the port field, which hosting shows too.
+    /// </summary>
+    private void CreateJoinForm() {
+        const float labelY = 697f;
+        var fieldY = FieldBelow(labelY);
+        var addressWidth = FormWidth - PortWidth - RowGap;
+        var addressX = FormLeft + addressWidth / 2f;
+        var portX = FormRight - PortWidth / 2f;
+
+        _joinOnly.Add(Label(addressX, labelY, addressWidth, "address"));
+        _joinOnly.Add(Label(portX, labelY, PortWidth, "port"));
+
+        _addressInput = new IpInputComponent(
+            _connectGroup,
+            new Vector2(addressX, fieldY),
+            new Vector2(addressWidth, FieldHeight),
+            _modSettings.ConnectAddress,
+            "",
+            FormSprites.Field,
+            FieldFontSize
+        );
+        Style(_addressInput);
+        _joinOnly.Add(_addressInput);
+
+        var joinPort = _modSettings.ConnectPort;
+        _portJoin = new Vector2(portX, fieldY);
+        _portInput = new PortInputComponent(
+            _connectGroup,
+            _portJoin,
+            new Vector2(PortWidth, FieldHeight),
+            joinPort == -1 ? "" : joinPort.ToString(),
+            "",
+            FormSprites.Field,
+            FieldFontSize
+        );
+        Style(_portInput);
+        _portInput.SetOnChange(_ => ShowPortDefault());
+
+        var actionY = fieldY - FieldHeight / 2f - 79f;
+        _connectionButton = ActionButton(CenterX, actionY);
+        _connectionButton.SetOnPress(OnConnectButtonPressed);
+        _joinOnly.Add(_connectionButton);
+        _feedbackJoinPosition = new Vector2(CenterX, actionY - 50f);
+    }
+
+    /// <summary>
+    /// Creates what only hosting shows: the options of the server, one per row.
+    /// </summary>
+    private void CreateHostForm() {
+        var section = new TextComponent(_connectGroup, new Vector2(CenterX, 678f), new Vector2(FormWidth, 40f), "", SectionFontSize);
+        section.SetFont(FontManager.UITitleFont);
+        section.RemoveOutline();
+        section.SetColor(Text);
+        _labels.Add((section, "server"));
+        _hostOnly.Add(section);
+
+        const float portY = 610f;
+        _hostOnly.Add(Label(CenterX, portY, FormWidth, "port"));
+        _portHost = new Vector2(FormRight - PortHostWidth / 2f, portY);
+        _portDefault = new TextComponent(
+            _connectGroup,
+            new Vector2(FormRight - PortHostWidth - 24f - 100f, portY),
+            new Vector2(200f, LabelHeight),
+            "",
+            NoteFontSize,
+            FontStyle.Normal,
+            TextAnchor.MiddleRight
+        );
+        _portDefault.RemoveOutline();
+        _portDefault.SetColor(Muted);
+        _labels.Add((_portDefault, "portDefault"));
+
+        _hostOnly.Add(Label(CenterX, 523f, FormWidth, "balance"));
+        const float cardsY = 417f;
+        const float cardGap = 22f;
+        var cardSize = new Vector2((FormWidth - cardGap) / 2f, 152f);
+        _globalCard = new OptionCardComponent(_connectGroup, new Vector2(FormLeft + cardSize.x / 2f, cardsY), cardSize);
+        _roomCard = new OptionCardComponent(_connectGroup, new Vector2(FormRight - cardSize.x / 2f, cardsY), cardSize);
+        _globalCard.SetOnPress(() => ChooseBalance(false));
+        _roomCard.SetOnPress(() => ChooseBalance(true));
+        _hostOnly.Add(_globalCard);
+        _hostOnly.Add(_roomCard);
+
+        const float pvpY = 285f;
+        _hostOnly.Add(Label(CenterX, pvpY, FormWidth, "pvp"));
+        var pvpSize = new Vector2(280f, 48f);
+        _pvpSwitch = new SwitchComponent(_connectGroup, new Vector2(FormRight - pvpSize.x / 2f, pvpY), pvpSize);
+        _pvpSwitch.Toggled += on => _modSettings.ServerSettings.IsPvpEnabled = on;
+        _hostOnly.Add(_pvpSwitch);
+
+        const float actionY = 180f;
+        _serverButton = ActionButton(CenterX, actionY);
+        _serverButton.SetOnPress(OnStartButtonPressed);
+        _hostOnly.Add(_serverButton);
+        _feedbackHostPosition = new Vector2(CenterX, actionY - 38f);
+    }
+
+    private static float FieldBelow(float labelY) => labelY - LabelHeight / 2f - 8f - FieldHeight / 2f;
+
+    /// <summary>
+    /// Keeps how the hosted server balances its fights and marks the chosen card.
+    /// </summary>
+    private void ChooseBalance(bool byRoom) {
+        _modSettings.ServerSettings.BalanceFightsByRoom = byRoom;
+        _globalCard.SetChosen(!byRoom);
+        _roomCard.SetChosen(byRoom);
+    }
+
+    private void ShowPortDefault() {
+        _portDefault.SetActive(_hosting && _portInput.GetInput() == DefaultPort);
+    }
+
     private ITextComponent Label(float x, float y, float width, string key) {
         var label = new TextComponent(
             _connectGroup,
-            new Vector2(x + InputTextInset, y),
-            new Vector2(width - InputTextInset, LabelHeight),
+            new Vector2(x, y),
+            new Vector2(width, LabelHeight),
             "",
             LabelFontSize,
             FontStyle.Normal,
@@ -321,7 +397,7 @@ internal class ConnectInterface {
     }
 
     private static void Style(InputComponent input) {
-        input.SetLeftAligned();
+        input.SetAlignment(TextAnchor.MiddleLeft);
         input.SetLineColor(Line);
     }
 
@@ -330,7 +406,7 @@ internal class ConnectInterface {
         new Vector2(x, y),
         new Vector2(260f, 50f),
         "",
-        LineSprites.Clear,
+        FormSprites.Clear,
         FontManager.UITitleFont,
         Text,
         TabFontSize
@@ -340,9 +416,9 @@ internal class ConnectInterface {
         var button = new ButtonComponent(
             _connectGroup,
             new Vector2(x, y),
-            new Vector2(FormWidth - 200f, 70f),
+            new Vector2(700f, 70f),
             "",
-            LineSprites.Clear,
+            FormSprites.Clear,
             FontManager.UITitleFont,
             Text,
             ActionFontSize
@@ -357,24 +433,31 @@ internal class ConnectInterface {
     /// Shows only what the selected mode needs. Hosting shares the name and port fields with joining.
     /// </summary>
     private void SetHostMode(bool host) {
+        _hosting = host;
         _joinMode.SetTextColor(host ? Muted : Text);
         _hostMode.SetTextColor(host ? Text : Muted);
         _joinUnderline.SetActive(!host);
         _hostUnderline.SetActive(host);
 
-        var nameX = host ? _nameHostX : _nameX;
-        _usernameInput.SetWidth(host ? FormWidth - PortWidth - RowGap : FormWidth);
-        _usernameInput.SetPosition(new Vector2(nameX, _usernameInput.GetPosition().y));
-        var port = host ? _portHost : _portJoin;
-        _portInput.SetPosition(port);
-        _portLabel.SetPosition(new Vector2(port.x + InputTextInset, (host ? _nameLabel : _addressLabel).GetPosition().y));
+        _joinOnly.ForEach(component => component.SetActive(!host));
+        _hostOnly.ForEach(component => component.SetActive(host));
+
+        _portInput.SetPosition(host ? _portHost : _portJoin);
+        _portInput.SetWidth(host ? PortHostWidth : PortWidth);
+        _portInput.SetAlignment(host ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft);
         _feedbackText.SetPosition(host ? _feedbackHostPosition : _feedbackJoinPosition);
 
-        _addressLabel.SetActive(!host);
-        _addressInput.SetActive(!host);
-        _hostHint.SetActive(host);
-        _connectionButton.SetActive(!host);
-        _serverButton.SetActive(host);
+        if (host) {
+            if (_portInput.GetInput().Length == 0) {
+                _portInput.SetInput(DefaultPort);
+            }
+
+            // The chat command can have changed them since the last time
+            ChooseBalance(_modSettings.ServerSettings.BalanceFightsByRoom);
+            _pvpSwitch.SetOn(_modSettings.ServerSettings.IsPvpEnabled);
+        }
+
+        ShowPortDefault();
         ClearFeedback();
     }
 
@@ -521,43 +604,5 @@ internal class ConnectInterface {
         }
 
         return true;
-    }
-
-    /// <summary>
-    /// Sprites of the form, drawn here because they are plain shapes that take their color from the image.
-    /// </summary>
-    private static class LineSprites {
-        public static readonly MultiStateSprite Field = States(Draw(true));
-        public static readonly MultiStateSprite Clear = States(Draw(false));
-        public static readonly Sprite Underline = FadedLine();
-
-        private static MultiStateSprite States(Sprite sprite) => new MultiStateSprite {
-            Neutral = sprite, Hover = sprite, Active = sprite, Disabled = sprite
-        };
-
-        private static Sprite Draw(bool bottomLine) {
-            var texture = new Texture2D(8, 8, TextureFormat.ARGB32, false);
-            for (var px = 0; px < 8; px++) {
-                for (var py = 0; py < 8; py++) {
-                    texture.SetPixel(px, py, bottomLine && py < 2 ? Color.white : Color.clear);
-                }
-            }
-
-            texture.Apply();
-            return Sprite.Create(texture, new Rect(0, 0, 8, 8), Vector2.one / 2f, 100f, 0, SpriteMeshType.FullRect, new Vector4(3, 3, 3, 3));
-        }
-
-        // A white line that fades out at both ends, as under the game's selected tab.
-        private static Sprite FadedLine() {
-            const int width = 128;
-            var texture = new Texture2D(width, 1, TextureFormat.ARGB32, false);
-            for (var px = 0; px < width; px++) {
-                var t = (px + 0.5f) / width;
-                texture.SetPixel(px, 0, new Color(1f, 1f, 1f, Mathf.Sin(t * Mathf.PI)));
-            }
-
-            texture.Apply();
-            return Sprite.Create(texture, new Rect(0, 0, width, 1), Vector2.one / 2f);
-        }
     }
 }

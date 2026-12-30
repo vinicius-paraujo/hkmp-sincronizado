@@ -11,9 +11,14 @@ namespace Hkmp.Game.Settings;
 /// <inheritdoc cref="IServerSettings" />
 public class ServerSettings : IServerSettings, IEquatable<ServerSettings> {
     /// <inheritdoc />
+    // Without a mod menu entry: the host chooses it in the multiplayer menu.
     [SettingAlias("pvp")]
-    [ModMenuSetting("PvP", "Player versus Player damage")]
     public bool IsPvpEnabled { get; set; }
+
+    /// <inheritdoc />
+    // Without a mod menu entry: the host chooses it in the multiplayer menu.
+    [SettingAlias("roombalance")]
+    public bool BalanceFightsByRoom { get; set; }
 
     /// <inheritdoc />
     [SettingAlias("bodydamage")]

@@ -173,9 +173,6 @@ internal class InputComponent : Component, IInputComponent {
     }
 
     /// <summary>
-    /// Aligns the typed text and the placeholder to the left.
-    /// </summary>
-    /// <summary>
     /// Changes the width of the field, its line and its text, keeping its centre.
     /// </summary>
     public void SetWidth(float width) {
@@ -186,9 +183,13 @@ internal class InputComponent : Component, IInputComponent {
         Text.rectTransform.sizeDelta = new Vector2(width - TextMargin * 2f, Text.rectTransform.sizeDelta.y);
     }
 
-    public void SetLeftAligned() {
-        Text.alignment = TextAnchor.MiddleLeft;
-        ((Text) InputField.placeholder).alignment = TextAnchor.MiddleLeft;
+    /// <summary>
+    /// Aligns the typed text and the placeholder to one side.
+    /// </summary>
+    /// <param name="alignment">The alignment.</param>
+    public void SetAlignment(TextAnchor alignment) {
+        Text.alignment = alignment;
+        ((Text) InputField.placeholder).alignment = alignment;
     }
 
     /// <summary>

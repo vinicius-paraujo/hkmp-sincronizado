@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using GlobalEnums;
 using Hkmp.Animation;
 using Hkmp.Api.Client;
+using Hkmp.Api.Server;
 using Hkmp.Eventing;
 using Hkmp.Fsm;
 using Hkmp.Game.Client.Entity;
@@ -263,6 +264,9 @@ internal class ClientManager : IClientManager {
 
     /// <inheritdoc />
     public bool IsSceneHost => _entityManager.IsSceneHost;
+
+    /// <inheritdoc />
+    IServerSettings IClientManager.ServerSettings => _serverSettings;
 
     /// <inheritdoc />
     public event Action<IClientPlayer> PlayerConnectEvent;

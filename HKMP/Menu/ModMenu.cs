@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Hkmp.Game;
 using Hkmp.Game.Client;
@@ -161,6 +162,8 @@ internal class ModMenu {
             foreach (var action in _serverSettingsChangedCallbacks) {
                 action.Invoke(newSettings);
             }
+
+            TakeHostChoices(newSettings);
         };
     }
 
@@ -303,7 +306,10 @@ internal class ModMenu {
         // This will initially be a copy of the server manager settings, which come from the mod settings
         _localServerSettings = _serverManager.InternalServerSettings.GetCopy();
 
-        var serverSettingsProps = typeof(ServerSettings).GetProperties();
+        // The settings without an entry here are the ones the host chooses in the multiplayer menu
+        var serverSettingsProps = typeof(ServerSettings).GetProperties()
+            .Where(prop => prop.GetCustomAttribute<ModMenuSettingAttribute>() != null)
+            .ToArray();
 
         var builder = MenuUtils.CreateMenuBuilderWithBackButton(
             "HKMP Server Settings", 
@@ -451,12 +457,27 @@ internal class ModMenu {
     }
 
     /// <summary>
+    /// Takes over the settings this menu does not show, so changing one of the others never sends an old choice back.
+    /// </summary>
+    /// <param name="serverSettings">The settings that hold the current choices.</param>
+    private void TakeHostChoices(ServerSettings serverSettings) {
+        if (_localServerSettings == null) {
+            return;
+        }
+
+        _localServerSettings.IsPvpEnabled = serverSettings.IsPvpEnabled;
+        _localServerSettings.BalanceFightsByRoom = serverSettings.BalanceFightsByRoom;
+    }
+
+    /// <summary>
     /// Handles updates to the server settings. Checks whether we are connected to a server and only sends updates
     /// if no changes were made to the local server settings in this class for a certain period of time to prevent
     /// sending unnecessary updates.
     /// </summary>
     private void HandleUpdateServerSettings() {
         if (!_netClient.IsConnected) {
+            TakeHostChoices(_serverManager.InternalServerSettings);
+
             // If the client is not connected to any server, we simply update the server settings of the 
             // server manager so that when we host a server, it will have the same settings as in this menu
             _serverManager.InternalServerSettings.SetAllProperties(_localServerSettings);

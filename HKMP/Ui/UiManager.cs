@@ -537,12 +537,13 @@ internal class UiManager : IUiManager {
             FixMultiplayerButtonNavigation(startMultiBtn);   
         }
         
+        MenuButton backButton = null;
         _connectMenu = MenuUtils.CreateMenuBuilder("HKMP").AddControls(
             new SingleContentLayout(
                 new AnchoredPosition(
                     new Vector2(0.5f, 0.5f), 
                     new Vector2(0.5f, 0.5f), 
-                    new Vector2(0.0f, -64f)
+                    new Vector2(0.0f, -151f)
                 )
             ),
             c => {
@@ -557,9 +558,10 @@ internal class UiManager : IUiManager {
                     CancelAction = returnAction,
                     SubmitAction = returnAction,
                     Proceed = true
-                }, out _);
+                }, out backButton);
             }
         ).Build();
+        QuietBackButton.Attach(backButton);
 
         // The title stands alone on this screen, without the ornament of the game's menus
         ((UnityEngine.Component) typeof(MenuScreen).GetField("topFleur").GetValue(_connectMenu)).gameObject.SetActive(false);

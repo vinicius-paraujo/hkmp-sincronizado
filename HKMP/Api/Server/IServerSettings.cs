@@ -11,6 +11,12 @@ public interface IServerSettings {
     public bool IsPvpEnabled { get; }
 
     /// <summary>
+    /// Whether fights are meant to be balanced for the players in their room instead of everyone connected. HKMP only
+    /// keeps and shares the choice; the addons that balance fights apply it.
+    /// </summary>
+    public bool BalanceFightsByRoom { get; }
+
+    /// <summary>
     /// Whether player object will damage the local player.
     /// </summary>
     public bool IsBodyDamageEnabled { get; }

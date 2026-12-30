@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Hkmp.Api.Server;
 using Hkmp.Game;
 
 namespace Hkmp.Api.Client;
@@ -32,6 +33,11 @@ public interface IClientManager {
     /// A read-only collection of all connected players.
     /// </summary>
     IReadOnlyCollection<IClientPlayer> Players { get; }
+
+    /// <summary>
+    /// The settings of the server the client is connected to, or was last connected to.
+    /// </summary>
+    IServerSettings ServerSettings { get; }
 
     /// <summary>
     /// Disconnect the local client from the server.
