@@ -8,4 +8,6 @@ internal static class ConnectionRejection {
 
     // Every copy of the game on one Windows account reads the same HKMP settings, so they share one key.
     public const string IdentityInUse = "This game's key belongs to a player already in the session";
+
+    public const string ServerFailure = "The server failed to process the request";
 }

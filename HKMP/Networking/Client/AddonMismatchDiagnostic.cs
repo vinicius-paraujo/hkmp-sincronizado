@@ -1,20 +1,22 @@
 using System.Collections.Generic;
+using System.Linq;
 using Hkmp.Networking.Packet.Data;
 
 namespace Hkmp.Networking.Client;
 
 /// <summary>
-/// Describes the most useful explanation for a rejected addon list.
+/// Explains a rejected addon list to the player: with one difference, what to do about it; with more, all of them.
 /// </summary>
 internal sealed class AddonMismatchDiagnostic {
     private const string SincronizaAddonName = "Sincroniza";
 
-    public string FeedbackKey { get; }
-    public string[] FeedbackArguments { get; }
+    /// <summary>
+    /// The sentences of the explanation, in order: the key of each translated text and its arguments.
+    /// </summary>
+    public IReadOnlyList<(string Key, string[] Arguments)> Sentences { get; }
 
-    private AddonMismatchDiagnostic(string feedbackKey, params string[] feedbackArguments) {
-        FeedbackKey = feedbackKey;
-        FeedbackArguments = feedbackArguments;
+    private AddonMismatchDiagnostic(IReadOnlyList<(string, string[])> sentences) {
+        Sentences = sentences;
     }
 
     public static AddonMismatchDiagnostic Determine(
@@ -22,83 +24,52 @@ internal sealed class AddonMismatchDiagnostic {
         IReadOnlyList<AddonData> loadedClientAddons,
         IReadOnlyList<AddonData> enabledClientAddons
     ) {
-        if (serverAddons == null || loadedClientAddons == null || enabledClientAddons == null) {
-            return new AddonMismatchDiagnostic("addonMismatch");
-        }
-
-        if (
-            FindByIdentifier(enabledClientAddons, SincronizaAddonName) != null &&
-            FindByIdentifier(serverAddons, SincronizaAddonName) == null
-        ) {
-            return new AddonMismatchDiagnostic("sincronizaMissingOnServer");
-        }
-
-        foreach (var requiredAddon in serverAddons) {
-            var installedAddon = FindByIdentifier(loadedClientAddons, requiredAddon.Identifier);
-            if (installedAddon != null && installedAddon.Version != requiredAddon.Version) {
-                return new AddonMismatchDiagnostic(
-                    "addonVersionMismatch",
-                    requiredAddon.Identifier,
-                    requiredAddon.Version,
-                    installedAddon.Version
-                );
-            }
-        }
-
-        foreach (var requiredAddon in serverAddons) {
-            var installedAddon = FindByIdentifier(loadedClientAddons, requiredAddon.Identifier);
-            if (
-                installedAddon != null &&
-                !Contains(enabledClientAddons, requiredAddon.Identifier, requiredAddon.Version)
-            ) {
-                return new AddonMismatchDiagnostic(
-                    "requiredAddonDisabled",
-                    requiredAddon.Identifier,
-                    requiredAddon.Version
-                );
-            }
-        }
-
-        foreach (var requiredAddon in serverAddons) {
-            if (FindByIdentifier(loadedClientAddons, requiredAddon.Identifier) == null) {
-                return new AddonMismatchDiagnostic(
-                    "requiredAddonMissing",
-                    requiredAddon.Identifier,
-                    requiredAddon.Version
-                );
-            }
-        }
-
-        foreach (var clientAddon in enabledClientAddons) {
-            if (FindByIdentifier(serverAddons, clientAddon.Identifier) == null) {
-                return new AddonMismatchDiagnostic(
-                    "clientAddonExtra",
-                    clientAddon.Identifier,
-                    clientAddon.Version
-                );
-            }
-        }
-
-        return new AddonMismatchDiagnostic("addonMismatch");
+        var differences = AddonDifferences.Between(serverAddons, loadedClientAddons, enabledClientAddons);
+        return new AddonMismatchDiagnostic(differences.Count switch {
+            0 => new[] { Sentence("addonMismatch") },
+            1 => new[] { Advise(differences) },
+            _ => ListAll(differences).ToArray()
+        });
     }
 
-    private static AddonData FindByIdentifier(IReadOnlyList<AddonData> addons, string identifier) {
-        foreach (var addon in addons) {
-            if (addon.Identifier == identifier) {
-                return addon;
-            }
+    private static (string, string[]) Advise(AddonDifferences differences) {
+        foreach (var (server, client) in differences.OtherVersion) {
+            return Sentence("addonVersionMismatch", server.Identifier, server.Version, client.Version);
         }
 
-        return null;
-    }
-
-    private static bool Contains(IReadOnlyList<AddonData> addons, string identifier, string version) {
-        foreach (var addon in addons) {
-            if (addon.Identifier == identifier && addon.Version == version) {
-                return true;
-            }
+        foreach (var addon in differences.Disabled) {
+            return Sentence("requiredAddonDisabled", addon.Identifier, addon.Version);
         }
 
-        return false;
+        foreach (var addon in differences.Missing) {
+            return Sentence("requiredAddonMissing", addon.Identifier, addon.Version);
+        }
+
+        var extra = differences.Extra[0];
+        return extra.Identifier == SincronizaAddonName
+            ? Sentence("sincronizaMissingOnServer")
+            : Sentence("clientAddonExtra", extra.Identifier, extra.Version);
     }
+
+    private static IEnumerable<(string, string[])> ListAll(AddonDifferences differences) {
+        yield return Sentence("addonsDiffer");
+
+        if (differences.Missing.Count > 0) {
+            yield return Sentence("addonsMissing", AddonDifferences.List(differences.Missing));
+        }
+
+        if (differences.Disabled.Count > 0) {
+            yield return Sentence("addonsDisabled", AddonDifferences.List(differences.Disabled));
+        }
+
+        foreach (var (server, client) in differences.OtherVersion) {
+            yield return Sentence("addonsOtherVersion", server.Identifier, server.Version, client.Version);
+        }
+
+        if (differences.Extra.Count > 0) {
+            yield return Sentence("addonsExtra", AddonDifferences.List(differences.Extra));
+        }
+    }
+
+    private static (string, string[]) Sentence(string key, params string[] arguments) => (key, arguments);
 }

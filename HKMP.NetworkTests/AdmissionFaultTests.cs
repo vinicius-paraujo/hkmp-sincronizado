@@ -234,6 +234,44 @@ public class AdmissionFaultTests {
     }
 
     [Fact]
+    public void A_player_whose_entry_fails_on_the_server_is_told_and_can_enter_again() {
+        using var server = new SessionServer();
+        server.AfterEntry = _ => throw new InvalidOperationException("Failure provoked by the test");
+        using (var refused = new SessionClient("player", "player-key")) {
+            var refusal = refused.Connect(server.Port);
+            _output.WriteLine($"Answer: {refusal?.ConnectionResult.ToString() ?? "none"}, {refusal?.ConnectionRejectedMessage}");
+
+            Assert.Equal(Networking.ServerConnectionResult.RejectedOther, refusal?.ConnectionResult);
+            Assert.Equal(Networking.ConnectionRejection.ServerFailure, refusal?.ConnectionRejectedMessage);
+            Assert.Single(server.TimedOut);
+        }
+
+        // The same name and key would be refused if anything of the failed entry were left.
+        server.AfterEntry = null;
+        using var again = new SessionClient("player", "player-key");
+        Assert.Equal(Networking.ServerConnectionResult.Accepted, again.Connect(server.Port)?.ConnectionResult);
+    }
+
+    [Fact]
+    public void A_player_whose_resumption_fails_on_the_server_is_told_and_can_enter_again() {
+        using var server = new SessionServer();
+        using var client = new SessionClient("player", "player-key");
+        Assert.Equal(Networking.ServerConnectionResult.Accepted, client.Connect(server.Port)?.ConnectionResult);
+        client.Say("before");
+        var player = server.WaitFor("before", SessionDataTimeout);
+        Assert.NotNull(player);
+
+        server.AfterResumption = () => throw new InvalidOperationException("Failure provoked by the test");
+        var refusal = client.Resume(server.Port);
+
+        Assert.Equal(Networking.ConnectionRejection.ServerFailure, refusal?.ConnectionRejectedMessage);
+        Assert.Equal(new[] { player.Value }, server.TimedOut.ToArray());
+
+        using var again = new SessionClient("player", "player-key");
+        Assert.Equal(Networking.ServerConnectionResult.Accepted, again.Connect(server.Port)?.ConnectionResult);
+    }
+
+    [Fact]
     public void A_new_connection_on_a_reused_address_joins() {
         using var server = new SessionServer();
         using var proxy = new FaultProxy(server.Port);

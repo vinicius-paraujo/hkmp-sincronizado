@@ -466,6 +466,23 @@ internal class NetServer : INetServer {
             return;
         }
 
+        try {
+            DecideRequest(client, arriving, clientInfo, serverInfo);
+        } catch (Exception e) {
+            Logger.Error($"Connection request for client ID {clientId} failed, the player is refused:\n{e}");
+            RefuseAfterFailure(client, serverInfo);
+        }
+    }
+
+    /// <summary>
+    /// Takes the player's live session back or enters the player anew, and prepares what follows the answer.
+    /// </summary>
+    private void DecideRequest(
+        NetServerClient client,
+        Session<NetServerClient> arriving,
+        ClientInfo clientInfo,
+        ServerInfo serverInfo
+    ) {
         var live = FindLiveSession(clientInfo);
         if (live != null) {
             ResumeSession(client, arriving, live, clientInfo, serverInfo);
@@ -480,7 +497,7 @@ internal class NetServer : INetServer {
         if (serverInfo.ConnectionResult == ServerConnectionResult.Accepted) {
             _sessions.Admit(arriving, clientInfo.AuthKey);
             serverInfo.SessionToken = arriving.Token.ToBytes();
-            Logger.Debug($"Connection request for client ID {clientId} was accepted, session {arriving.Token}");
+            Logger.Debug($"Connection request for client ID {client.Id} was accepted, session {arriving.Token}");
 
             Register(client);
             return;
@@ -600,7 +617,31 @@ internal class NetServer : INetServer {
     private void Refuse(NetServerClient client, Session<NetServerClient> arriving, ServerInfo serverInfo) {
         Logger.Debug($"Connection request for client ID {client.Id} was rejected: {serverInfo.ConnectionRejectedMessage}");
         _sessions.Handle(arriving, SessionEvent.Refused);
+        EndOnceAnswered(client, serverInfo);
+    }
 
+    /// <summary>
+    /// Refuses a connection whose request failed halfway. The player may already be in the game for the server
+    /// manager and the addons, even in a session it just took back, so it leaves first.
+    /// </summary>
+    /// <param name="client">The connection.</param>
+    /// <param name="serverInfo">The answer, whatever was filled in so far.</param>
+    private void RefuseAfterFailure(NetServerClient client, ServerInfo serverInfo) {
+        serverInfo.ConnectionResult = ServerConnectionResult.RejectedOther;
+        serverInfo.ConnectionRejectedMessage = ConnectionRejection.ServerFailure;
+
+        if (_sessions.Of(client) is { } session) {
+            _sessions.Handle(session, session.State == SessionState.Admitting ? SessionEvent.Refused : SessionEvent.Leave);
+        }
+
+        EndOnceAnswered(client, serverInfo);
+        ClientTimeoutEvent?.Invoke(client.Id);
+    }
+
+    /// <summary>
+    /// Ends a refused connection once the client confirmed the answer.
+    /// </summary>
+    private void EndOnceAnswered(NetServerClient client, ServerInfo serverInfo) {
         client.ConnectionManager.FinishConnection(() => Core.Post(() => {
             Logger.Debug("Connection has finished sending data, disconnecting client and throttling");
 

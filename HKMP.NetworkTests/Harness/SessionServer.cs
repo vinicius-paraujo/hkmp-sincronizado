@@ -64,6 +64,16 @@ internal sealed class SessionServer : IDisposable {
     /// </summary>
     public ConcurrentQueue<ushort> Resumed { get; } = new();
 
+    /// <summary>
+    /// Runs after a player was let in and before its answer leaves, where the game's server and its addons could fail.
+    /// </summary>
+    public Action<string> AfterEntry { get; set; }
+
+    /// <summary>
+    /// Runs when a player took its session back, before its answer leaves.
+    /// </summary>
+    public Action AfterResumption { get; set; }
+
     public SessionServer() : this(ConnectionTimeouts.Default) {
     }
 
@@ -81,6 +91,7 @@ internal sealed class SessionServer : IDisposable {
             var decision = _admission.DecideEntry(RequestOf(client, clientInfo));
             Answer(serverInfo, decision);
             if (decision.Accepted) _names[client.Id] = clientInfo.Username;
+            AfterEntry?.Invoke(clientInfo.Username);
         };
         _server.ResumptionRequestEvent += (client, _, clientInfo, serverInfo) =>
             Answer(serverInfo, _admission.DecideResumption(RequestOf(client, clientInfo)));
@@ -89,7 +100,10 @@ internal sealed class SessionServer : IDisposable {
             TimedOut.Enqueue(id);
         };
         _server.ClientSilenceEvent += Silenced.Enqueue;
-        _server.SessionResumedEvent += (id, _) => Resumed.Enqueue(id);
+        _server.SessionResumedEvent += (id, _) => {
+            Resumed.Enqueue(id);
+            AfterResumption?.Invoke();
+        };
         _server.Core.Invoke(() => _server.Start(Port));
     }
 

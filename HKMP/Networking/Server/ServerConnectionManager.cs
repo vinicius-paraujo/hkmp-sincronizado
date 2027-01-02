@@ -106,6 +106,10 @@ internal class ServerConnectionManager : ConnectionManager {
             ConnectionRequestEvent?.Invoke(_clientId(), clientInfo, serverInfo);
         } catch (Exception e) {
             Logger.Error($"Exception occurred while executing the connection request event:\n{e}");
+
+            // A half-filled answer could still read as an acceptance
+            serverInfo.ConnectionResult = ServerConnectionResult.RejectedOther;
+            serverInfo.ConnectionRejectedMessage = ConnectionRejection.ServerFailure;
         }
 
         var connectionPacket = new ClientConnectionPacket();

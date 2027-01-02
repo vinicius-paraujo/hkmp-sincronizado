@@ -1523,13 +1523,18 @@ internal abstract class ServerManager : IServerManager {
     }
 
     /// <summary>
-    /// Handle a login request for a client that has invalid addons.
+    /// Handle a login request for a client that has invalid addons. The log tells the host which ones differ.
     /// </summary>
+    /// <param name="clientInfo">The information from the client.</param>
     /// <param name="serverInfo">The server info instance to send to the client containing the invalid addons
     /// result.</param>
-    private void HandleInvalidLoginAddons(ServerInfo serverInfo) {
+    private void HandleInvalidLoginAddons(ClientInfo clientInfo, ServerInfo serverInfo) {
+        var serverAddons = AddonManager.GetNetworkedAddonData();
+        var differences = AddonDifferences.DescribeForServer(serverAddons, clientInfo.AddonData);
+        Logger.Info($"  Connection rejected, addons differ. {differences}");
+
         serverInfo.ConnectionResult = ServerConnectionResult.InvalidAddons;
-        serverInfo.AddonData.AddRange(AddonManager.GetNetworkedAddonData());
+        serverInfo.AddonData.AddRange(serverAddons);
     }
 
     /// <summary>
@@ -1679,9 +1684,7 @@ internal abstract class ServerManager : IServerManager {
         // If there is a mismatch between the number of networked addons of the client and the server,
         // we can immediately invalidate the request
         if (addonData.Count != AddonManager.GetNetworkedAddonData().Count) {
-            Logger.Debug("  Client addons are invalid, rejected connection");
-
-            HandleInvalidLoginAddons(serverInfo);
+            HandleInvalidLoginAddons(clientInfo, serverInfo);
             return false;
         }
 
@@ -1692,11 +1695,9 @@ internal abstract class ServerManager : IServerManager {
                     addon.Version,
                     out var correspondingServerAddon
                 )) {
-                Logger.Debug("  Client addons are invalid, rejected connection");
-
                 // There was no corresponding server addon, so we send a login response with an invalid status
                 // and the addon data that is present on the server, so the client knows what is invalid
-                HandleInvalidLoginAddons(serverInfo);
+                HandleInvalidLoginAddons(clientInfo, serverInfo);
                 return false;
             }
 

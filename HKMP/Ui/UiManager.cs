@@ -701,10 +701,9 @@ internal class UiManager : IUiManager {
     /// <param name="addonFeedbackArguments">Arguments to insert into the addon mismatch message.</param>
     public void OnFailedConnect(
         ConnectionFailedResult result,
-        string addonFeedbackKey = null,
-        string[] addonFeedbackArguments = null
+        AddonMismatchDiagnostic addonMismatchDiagnostic = null
     ) {
-        _connectInterface.OnFailedConnect(result, addonFeedbackKey, addonFeedbackArguments);
+        _connectInterface.OnFailedConnect(result, addonMismatchDiagnostic);
     }
 
     /// <summary>

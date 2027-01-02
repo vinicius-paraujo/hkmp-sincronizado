@@ -728,8 +728,7 @@ internal class ClientManager : IClientManager {
 
         _uiManager.OnFailedConnect(
             result,
-            addonMismatchDiagnostic?.FeedbackKey,
-            addonMismatchDiagnostic?.FeedbackArguments
+            addonMismatchDiagnostic
         );
     }
 
